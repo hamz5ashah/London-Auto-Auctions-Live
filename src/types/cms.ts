@@ -168,7 +168,7 @@ export interface AdminUserRecord {
   uid: string;
   email: string;
   displayName: string;
-  role: 'admin';
+  role: 'admin' | 'owner';
   active: boolean;
 }
 

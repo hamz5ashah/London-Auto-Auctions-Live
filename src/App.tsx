@@ -8,9 +8,6 @@ import { Store, read, title, type Info } from './services/store';
 import type { CookiePreferences, Vehicle } from './types/cms';
 const Detail = lazy(() => import('./components/VehicleDetailPage'));
 const Other = lazy(() => import('./components/Pages'));
-const Admin = lazy(() =>
-  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal })),
-);
 const COOKIE_PREFS_KEY = 'laa_uk_gdpr_prefs_v2';
 
 function loadCookiePrefs(): CookiePreferences {
@@ -49,7 +46,6 @@ export default function App() {
   const [url, setUrl] = useState(() => new URL(location.href));
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const [menu, setMenu] = useState(false);
-  const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
   const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
   const [cookieModalOpen, setCookieModalOpen] = useState(false);
   const [ids, setIds] = useState(() => ({ watch: load('watch'), compare: load('compare') }));
@@ -74,12 +70,10 @@ export default function App() {
   const site = useQuery({
     queryKey: ['publicSite'],
     queryFn: () => read<Info>('site'),
-    enabled: !isAdminRoute,
   });
   const stock = useQuery({
     queryKey: ['stock'],
     queryFn: () => read<Vehicle[]>('stock'),
-    enabled: !isAdminRoute,
     staleTime: 30000,
     refetchOnWindowFocus: true,
   });
@@ -167,16 +161,10 @@ export default function App() {
       '/guides': 'Buying guide',
     };
     if (!path.startsWith('/vehicles/'))
-      title(
-        (labels[path] || (isAdminRoute ? 'Dealer admin' : 'Buying guide')) +
-          ' | ' +
-          settings.companyName,
-      );
+      title((labels[path] || 'Buying guide') + ' | ' + settings.companyName);
   }, [path, settings.companyName]);
   // UK GDPR / PECR Consent-Gated Third-Party Script Loading (GA4 & AdSense)
   useEffect(() => {
-    if (isAdminRoute) return;
-
     const gaId = settings.gaMeasurementId.trim();
     if (cookiePrefs.analytics && /^G-[A-Z0-9]+$/i.test(gaId)) {
       const win = window as unknown as Record<string, unknown> & {
@@ -216,7 +204,6 @@ export default function App() {
       }
     }
   }, [
-    isAdminRoute,
     path,
     cookiePrefs.analytics,
     cookiePrefs.advertising,
@@ -260,12 +247,6 @@ export default function App() {
     }
   };
 
-  if (isAdminRoute)
-    return (
-      <Suspense fallback={<Loading />}>
-        <Admin currentPath={path} onNavigate={go} />
-      </Suspense>
-    );
   const id = path.match(/^\/vehicles\/([a-zA-Z0-9_-]+)$/)?.[1];
   return (
     <Store.Provider

@@ -1,4 +1,3 @@
-import type { User } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -166,21 +165,6 @@ function mapEnquiryDoc(id: string, data: DocumentData): Enquiry {
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt),
   };
-}
-
-// ---------------------------------------------------------------------------
-// Admin Authorisation Verification — strictly relies on admin_users/{uid}
-// ---------------------------------------------------------------------------
-export async function checkIsAdmin(user: User | null): Promise<boolean> {
-  if (!user) return false;
-  try {
-    const snap = await getDoc(doc(db, 'admin_users', user.uid));
-    if (!snap.exists()) return false;
-    const data = snap.data();
-    return data.active === true && data.role === 'admin';
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, 'admin_users');
-  }
 }
 
 // ---------------------------------------------------------------------------

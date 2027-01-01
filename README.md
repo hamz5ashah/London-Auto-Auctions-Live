@@ -11,7 +11,7 @@ npm ci
 npm run demo
 ```
 
-Open the local address printed by Vite. The preview uses the eight example lots in the repository. It has six active listings, two sold results and illustrative sale dates. Search, filters, comparison, watchlist, gallery, price estimates and calendar exports work locally. The sample catalogue cannot accept enquiries. The dealer link uses the configured Firebase sign-in and is for authorised accounts only. There are no shared credentials.
+Open the local address printed by Vite. The preview uses the eight example lots in the repository. It has six active listings, two sold results and illustrative sale dates. Search, filters, comparison, watchlist, gallery, price estimates and calendar exports work locally. The sample catalogue cannot accept enquiries. Open `/admin` directly in a separate tab for the staff sign-in page. The catalogue has no staff links. Both the Vite servers and Firebase Hosting route `/admin` and its subpages to the separate `admin.html` entry. Other hosts must route these paths before the fallback to `index.html`. There are no shared credentials.
 
 ## Build and test
 
@@ -53,7 +53,7 @@ The runner starts an empty emulator on loopback port 8902 with this project's Fi
 ## Private staging setup
 
 1. Use a dedicated test project. Review `firebase-applet-config.json`, the Firestore database name in `firebase.json` and `storage.rules`, and the Functions variable `FIRESTORE_DATABASE_ID`. Keep them consistent. The source includes the original project's public browser configuration. No private credentials are supplied.
-2. Configure sign-in providers, authorised domains, Cloud Storage and Firestore. Create `admin_users/{uid}` for each authorised operator from a trusted administrator account. Use the fields `active: true` and `role: "admin"`. Public sign-in alone does not grant access.
+2. Configure sign-in providers, authorised domains, Cloud Storage and Firestore. Create `admin_users/{uid}` for each authorised operator from a trusted administrator account. Use `active: true` and either `role: "admin"` or `role: "owner"`. Both roles can manage vehicles, pictures, enquiries and site settings. Public sign-in alone does not grant access.
 3. Configure Firebase App Check and set `VITE_RECAPTCHA_SITE_KEY` in the local build environment. Keep debug tokens out of production. Test the restricted-use callable with a real client and the required App Check token verification permission. Set the Functions secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` and `ENQUIRY_NOTIFY_TO` using authorised staging addresses. The public contact email and the notification destination are separate.
 4. Build the frontend before compiling Functions. Release Hosting, Functions, indexes, Firestore and Storage rules together to the approved staging environment. Verify the London-region `catalogue` and `submitEnquiry` functions, direct vehicle links, sitemap and images. The Hosting config excludes sample photos. Do not deploy the demo build.
 5. Have the client approve the content and run through the remaining checks in QA.md before any public release.

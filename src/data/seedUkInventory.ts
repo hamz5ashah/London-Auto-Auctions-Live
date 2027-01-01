@@ -504,7 +504,7 @@ export const SEED_SPONSORS: SeedSponsorRecord[] = [
     name: '[Sample Sponsor Name]',
     headline: '[Sample Partner Headline — Replace or Disable in Admin]',
     subtext:
-      'This is a placeholder sponsor slot demonstrating fixed-height direct sponsorship placement. Edit or switch off in Dealer Admin.',
+      'Sample partner placement.',
     ctaLabel: 'Learn More',
     targetUrl: '/contact',
     placement: 'guides_top',

@@ -2,7 +2,16 @@
 
 Local verification on 1 January 2027 against the revised London Auto Auctions code. The comparison baseline is the review of GitHub revision `35b3454`.
 
-## Results
+## Dealer access update · 2 January 2027
+
+The buyer catalogue and staff workspace now have separate HTML entries. Staff enter through `/admin`. Removing the public footer link is a navigation change. The access checks rely on the signed-in account and its active owner or admin record.
+
+- All 25 automated tests and nine Firestore emulator groups passed. The additional cases cover separate routing, the role rules, an owner updating a draft and picture metadata, denial of self-assigned privileges, and denial of inactive and buyer accounts.
+- Chromium checked desktop and mobile public pages, direct sign-in routes, a settings deep link, and return navigation. The staff workspace did not load on signed-out visits.
+- In a separate local integration check with simulated identity and image storage, the editor generated a WebP photo and thumbnail. The vehicle draft and photo reference persisted in the Firestore emulator after a reload. Revoking the account removed the workspace and restoring an active admin role restored access.
+- Real account sign-in, deployed rewrites and live image storage still need staging verification. No user accounts were created or changed in Firebase.
+
+## Original catalogue results
 
 | Check | Result | Scope |
 | --- | --- | --- |

@@ -2,9 +2,9 @@
 
 ## Before opening a sale
 
-1. Open **Dealer admin** in the footer and sign in with your authorised account. Under **Site settings**, enter approved company details, addresses, viewing hours and instructions for registration and bidding. Leave unconfirmed contact fields blank to hide them.
+1. Append `/admin` to the website address and bookmark that page privately. Sign in with your authorised owner or administrator account. There is no link on buyer pages. Under **Site settings**, enter approved company details, addresses, viewing hours and instructions for registration and bidding. Leave unconfirmed contact fields blank to hide them.
 2. Upload the approved square brand mark and a wide photograph of the auction centre. Keep the main subject to the right of the cover image so the search heading remains clear. Use **Save changes**. Review the public Contact, Terms, Privacy and Buying guide pages. Have the client approve the policy text, retention period and fee notice.
-3. In **Inventory**, create a draft. Check the registration, lot number, year, exact model and trim, mileage, ownership documents, MOT, HPI, ULEZ, grade and service history against the vehicle record. Replace the editor defaults before publishing.
+3. In **Inventory**, choose **Add Vehicle** to create a draft. Check the registration, lot number, year, exact model and trim, mileage, ownership documents, MOT, HPI, ULEZ, grade and service history against the vehicle record. Replace the editor defaults before publishing.
 4. Upload photographs of the actual vehicle, including damage, interior and odometer. Check the cover, gallery order and inspection sheet. Upload only documents cleared for public viewing. Remove personal details first.
 5. Enter the price basis, vehicle price, buyer’s premium percentage and administration fee. The current estimator uses a £350 minimum premium, 20% VAT on fees and whole-pound rounding. Ask the developer to update these rules if the approved terms differ. Test one example at each fee threshold.
 6. Set the sale date, location and viewing slots in London time. Slots must be distinct and precede the sale. Publish when checked. Open the public vehicle link in another window, search by registration without spaces and confirm the displayed estimate and dates.

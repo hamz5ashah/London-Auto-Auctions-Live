@@ -4,7 +4,7 @@
 
 1. **Admin Registry (`/admin_users/{uid}`)**:
    - No client can create, update, delete, or list `admin_users`.
-   - Admin privileges rely exclusively on an active `admin_users/{uid}` document (`active == true && role == 'admin'`) created via Firebase Console or the Admin SDK. No owner email is hardcoded in rules or client code.
+   - Admin privileges rely exclusively on an active `admin_users/{uid}` document (`active == true && role in ['admin', 'owner']`) created via Firebase Console or the Admin SDK. No owner email is hardcoded in rules or client code.
 2. **Vehicles (`/vehicles/{vehicleId}`)**, **Guides (`/guides/{guideId}`)**, **Sponsors (`/sponsors/{sponsorId}`)**, **Ad Slots (`/ad_slots/{slotId}`)**, and **Site Settings (`/site_settings/general`)**:
    - Public visitors can only read published vehicles (`published == true`), published guides (`published == true`), active sponsors (`active == true`), public ad slots (`visibility == 'public'`), and `/site_settings/general`.
    - Unpublished drafts and inactive sponsors are readable only by admins.
