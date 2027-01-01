@@ -1,16 +1,24 @@
 {
-  "name": "react-example",
+  "name": "london-auto-auctions",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "dev": "vite --mode demo --host 127.0.0.1",
+    "dev:backend": "vite",
+    "build:demo": "vite build --mode demo --outDir demo-build",
+    "test:emulator": "node --import tsx tests/emulator.cjs",
+    "build": "vite build && node -e \"require('node:fs').copyFileSync('dist/index.html','functions/shell.html')\"",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --import tsx --test src/utils/*.test.ts functions/src/*.test.ts firestore.rules.test.ts",
+    "demo": "vite --mode demo --host 127.0.0.1"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.2",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
     "@tanstack/react-query": "^5.109.0",
     "firebase": "^13.5.1",
     "lucide-react": "^0.546.0",
@@ -24,10 +32,14 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.0"
+  },
+  "engines": {
+    "node": ">=24.12.0"
   }
 }

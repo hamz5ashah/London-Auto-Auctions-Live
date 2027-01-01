@@ -1,14 +1,10 @@
+import { Mark } from '../Shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { dashboard } from '../../services/cmsFirebase';
+import './admin.css';
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import {
-  BookOpen,
-  Car,
-  ExternalLink,
-  Inbox,
-  LogOut,
-  Megaphone,
-  Settings,
-} from 'lucide-react';
+import { BookOpen, Car, ExternalLink, Inbox, LogOut, Megaphone, Settings } from 'lucide-react';
 import { auth } from '../../firebase';
 import { checkIsAdmin } from '../../services/cmsFirebase';
 import { AdminLoginGate } from './AdminLoginGate';
@@ -24,6 +20,7 @@ interface AdminPortalProps {
 }
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({ currentPath, onNavigate }) => {
+  const cache = useQueryClient();
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [checkingAdmin, setCheckingAdmin] = useState<boolean>(false);
@@ -34,6 +31,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentPath, onNavigat
       setUser(nextUser);
       setAuthLoading(false);
       if (!nextUser) {
+        cache.removeQueries({ queryKey: ['admin'] });
         setIsAdmin(false);
         return;
       }
@@ -62,83 +60,77 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentPath, onNavigat
     );
   }
 
+  return <Console currentPath={currentPath} onNavigate={onNavigate} logout={() => signOut(auth)} />;
+};
+export function Console({
+  currentPath,
+  onNavigate,
+  logout,
+}: {
+  currentPath: string;
+  onNavigate: (to: string) => void;
+  logout: () => void;
+}) {
+  const { data: counts, isError } = useQuery({
+    queryKey: ['admin', 'dashboard'],
+    queryFn: dashboard,
+    refetchInterval: 60000,
+  });
   const tabs = [
     { path: '/admin', label: 'Inventory', icon: Car },
-    { path: '/admin/guides', label: 'Buyer Guides', icon: BookOpen },
-    { path: '/admin/ads', label: 'Sponsors & Ads', icon: Megaphone },
-    { path: '/admin/enquiries', label: 'Enquiries Inbox', icon: Inbox },
-    { path: '/admin/settings', label: 'Site Settings', icon: Settings },
+    { path: '/admin/enquiries', label: 'Enquiries', icon: Inbox },
+    { path: '/admin/guides', label: 'Buying guides', icon: BookOpen },
+    { path: '/admin/ads', label: 'Advertising', icon: Megaphone },
+    { path: '/admin/settings', label: 'Site settings', icon: Settings },
   ];
-
-  const activePath =
-    tabs.find((t) => t.path !== '/admin' && currentPath.startsWith(t.path))?.path ?? '/admin';
-
+  const active = tabs.find((t) => t.path === currentPath) || tabs[0];
+  const activePath = active.path;
   return (
-    <div className="min-h-screen bg-[#F7F8FA]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white">
-        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#0F3D2E] font-display text-xs font-bold text-white">
-              LA
-            </span>
-            <div className="min-w-0">
-              <p className="truncate font-display text-sm font-bold text-[#111827]">
-                Dealer CMS &amp; Inventory Console
-              </p>
-              <p className="truncate text-[11px] text-[#6B7280]">Authorised Administrator</p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
+    <div className="office">
+      <aside className="rail">
+        <Mark />
+        <p>DEALER WORKSPACE</p>
+        <nav>
+          {tabs.map((t) => (
             <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#0F3D2E] hover:text-[#0F3D2E]"
+              key={t.path}
+              aria-current={t === active ? 'page' : undefined}
+              onClick={() => onNavigate(t.path)}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">View Public Site</span>
+              <t.icon size={18} />
+              {t.label}
             </button>
-            <button
-              type="button"
-              onClick={() => void signOut(auth)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#E5E7EB]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Admin Section Tabs */}
-        <nav
-          aria-label="Admin sections"
-          className="border-t border-[#E5E7EB] bg-[#F7F8FA]"
-        >
-          <div className="mx-auto flex max-w-[1320px] items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activePath === tab.path;
-              return (
-                <button
-                  key={tab.path}
-                  type="button"
-                  onClick={() => onNavigate(tab.path)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#0F3D2E] text-white'
-                      : 'text-[#4B5563] hover:bg-white hover:text-[#111827]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          ))}
         </nav>
-      </header>
-
-      <main className="mx-auto max-w-[1320px] px-4 py-7 sm:px-6 lg:px-8">
+        <div className="railbase">
+          <button onClick={() => onNavigate('/')}>
+            <ExternalLink size={17} />
+            Public catalogue
+          </button>
+          <button onClick={logout}>
+            <LogOut size={17} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <main className="desk">
+        <div className="flexrow desktitle">
+          <h1>{activePath === '/admin' ? 'Vehicle inventory' : active.label}</h1>
+          <span>
+            {new Date().toLocaleDateString('en-GB', { dateStyle: 'full', timeZone: 'Europe/London' })}
+          </span>
+        </div>
+        {activePath === '/admin' && (
+          <section className="metrics">
+            {['Total stock', 'Available', 'Upcoming', 'New enquiries'].map((t, i) => (
+              <div key={t}>
+                <span>{t}</span>
+                <strong>{counts?.[i] ?? '–'}</strong>
+              </div>
+            ))}
+            {isError && <p role="alert">Counts unavailable</p>}
+          </section>
+        )}
         {activePath === '/admin' && <AdminInventoryTab />}
         {activePath === '/admin/guides' && <AdminGuidesTab />}
         {activePath === '/admin/ads' && <AdminAdsTab />}
@@ -147,4 +139,4 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ currentPath, onNavigat
       </main>
     </div>
   );
-};
+}

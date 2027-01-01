@@ -36,6 +36,13 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Public site branding uploaded by authorised staff.
+    match /branding/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isSafeImage(6 * 1024 * 1024);
+      allow delete: if isAdmin();
+    }
+
     // Buyer guide cover imagery (max 8 MB)
     match /guides/{fileName} {
       allow read: if true;

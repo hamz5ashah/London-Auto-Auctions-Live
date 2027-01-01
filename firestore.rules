@@ -53,7 +53,7 @@ service cloud.firestore {
           'auctionGrade', 'location', 'serviceHistory', 'description',
           'pricingBasis', 'priceGbp', 'buyersPremiumRate', 'onlineFeeGbp',
           'status', 'featured', 'published', 'coverUrl', 'coverThumbUrl',
-          'images', 'auctionSheet', 'isSample', 'createdAt', 'updatedAt'
+          'images', 'auctionSheet', 'isSample','auctionAt','viewingSlots','soldOn', 'createdAt', 'updatedAt'
         ])
         && data.vrm is string && data.vrm.size() >= 2 && data.vrm.size() <= 12 && data.vrm.matches('^[A-Z0-9 ]+$')
         && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
@@ -83,6 +83,9 @@ service cloud.firestore {
         && data.status in ['Upcoming', 'Available', 'Under Offer', 'Sold']
         && data.featured is bool
         && data.published is bool
+        && data.get('auctionAt','') is string && data.get('auctionAt','').size() <= 16
+        && data.get('soldOn','') is string && data.get('soldOn','').size() <= 10
+        && data.get('viewingSlots',[]) is list && data.get('viewingSlots',[]).size() <= 60
         && (!('isSample' in data) || data.isSample is bool)
         && data.coverUrl is string && data.coverUrl.size() <= 1000
         && data.coverThumbUrl is string && data.coverThumbUrl.size() <= 1000
@@ -165,14 +168,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidEnquiry(data) {
+    function isValidEnquiry(data, enquiryId) {
       return data.keys().hasAll([
           'vehicleId', 'vehicleTitle', 'vrm', 'fullName', 'email',
           'phone', 'message', 'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'vehicleId', 'vehicleTitle', 'vrm', 'fullName', 'email',
-          'phone', 'message', 'status', 'createdAt', 'updatedAt'
+          'phone','message','appointment','delivery','status','createdAt','updatedAt'
         ])
         && isValidId(data.vehicleId)
         && data.vehicleTitle is string && data.vehicleTitle.size() >= 2 && data.vehicleTitle.size() <= 140
@@ -181,7 +184,7 @@ service cloud.firestore {
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
         && data.phone is string && data.phone.size() <= 32
         && data.message is string && data.message.size() >= 5 && data.message.size() <= 1200
-        && data.status in ['New', 'Replied', 'Archived']
+        && (data.status in ['New','Replied','Archived','Declined'] || (data.status == 'Confirmed' && data.get('appointment','') != '' && get(/databases/$(database)/documents/viewing_holds/$(data.vehicleId + '_' + data.appointment)).data.requestId == enquiryId))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -195,16 +198,24 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'companyName', 'tagline', 'phone', 'email', 'addressEnfield',
           'addressHeathrow', 'addressDartford', 'openingHours',
-          'defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
+          'brandIcon','heroImage','companyNumber','registeredOffice','retention','termsText','privacyText','biddingInfo','defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
         ])
         && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100
+        && data.get('brandIcon','') is string && data.get('brandIcon','').size() <= 2048
+        && data.get('heroImage','') is string && data.get('heroImage','').size() <= 2048
+        && data.get('companyNumber','') is string && data.get('companyNumber','').size() <= 48
+        && data.get('registeredOffice','') is string && data.get('registeredOffice','').size() <= 240
+        && data.get('retention','') is string && data.get('retention','').size() <= 200
+        && data.get('privacyText','') is string && data.get('privacyText','').size() <= 18000
+        && data.get('termsText','') is string && data.get('termsText','').size() <= 18000
+        && data.get('biddingInfo','') is string && data.get('biddingInfo','').size() <= 1500
         && data.tagline is string && data.tagline.size() >= 4 && data.tagline.size() <= 200
-        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40
-        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
-        && data.addressEnfield is string && data.addressEnfield.size() >= 5 && data.addressEnfield.size() <= 160
-        && data.addressHeathrow is string && data.addressHeathrow.size() >= 5 && data.addressHeathrow.size() <= 160
-        && data.addressDartford is string && data.addressDartford.size() >= 5 && data.addressDartford.size() <= 160
-        && data.openingHours is string && data.openingHours.size() >= 4 && data.openingHours.size() <= 120
+        && data.phone is string && data.phone.size() >= 0 && data.phone.size() <= 40
+        && data.email is string && data.email.size() >= 0 && data.email.size() <= 120
+        && data.addressEnfield is string && data.addressEnfield.size() >= 0 && data.addressEnfield.size() <= 160
+        && data.addressHeathrow is string && data.addressHeathrow.size() >= 0 && data.addressHeathrow.size() <= 160
+        && data.addressDartford is string && data.addressDartford.size() >= 0 && data.addressDartford.size() <= 160
+        && data.openingHours is string && data.openingHours.size() >= 0 && data.openingHours.size() <= 120
         && data.defaultBuyersPremiumNote is string && data.defaultBuyersPremiumNote.size() >= 4 && data.defaultBuyersPremiumNote.size() <= 240
         && data.adsenseClientId is string && data.adsenseClientId.size() <= 64
         && data.gaMeasurementId is string && data.gaMeasurementId.size() <= 64
@@ -241,7 +252,7 @@ service cloud.firestore {
             'auctionGrade', 'location', 'serviceHistory', 'description',
             'pricingBasis', 'priceGbp', 'buyersPremiumRate', 'onlineFeeGbp',
             'status', 'featured', 'published', 'isSample', 'coverUrl', 'coverThumbUrl',
-            'images', 'auctionSheet', 'updatedAt'
+            'images', 'auctionSheet','auctionAt','viewingSlots','soldOn', 'updatedAt'
           ])
         );
       allow delete: if isSignedIn() && isValidId(vehicleId) && isAdmin();
@@ -320,7 +331,7 @@ service cloud.firestore {
       allow create: if false;
       allow update: if isSignedIn()
         && isValidId(enquiryId)
-        && isValidEnquiry(incoming())
+        && isValidEnquiry(incoming(),enquiryId)
         && incoming().vehicleId == existing().vehicleId
         && incoming().fullName == existing().fullName
         && incoming().email == existing().email
@@ -356,7 +367,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'companyName', 'tagline', 'phone', 'email', 'addressEnfield',
           'addressHeathrow', 'addressDartford', 'openingHours',
-          'defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
+          'brandIcon','heroImage','companyNumber','registeredOffice','retention','termsText','privacyText','biddingInfo','defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
         ]);
       allow delete: if false;
     }

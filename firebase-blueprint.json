@@ -23,7 +23,9 @@
         },
         "role": {
           "type": "string",
-          "enum": ["admin"]
+          "enum": [
+            "admin"
+          ]
         },
         "active": {
           "type": "boolean"
@@ -33,7 +35,14 @@
           "format": "date-time"
         }
       },
-      "required": ["uid", "email", "displayName", "role", "active", "createdAt"]
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "active",
+        "createdAt"
+      ]
     },
     "Vehicle": {
       "title": "Vehicle",
@@ -46,48 +55,223 @@
           "maxLength": 12,
           "pattern": "^[A-Z0-9 ]+$"
         },
-        "make": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "trim": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "year": { "type": "number" },
-        "mileage": { "type": "number" },
-        "colour": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "fuelType": { "type": "string", "enum": ["Petrol", "Diesel", "Plug-in Hybrid", "Hybrid", "Electric"] },
-        "transmission": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "engineSize": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "hpiStatus": { "type": "string", "enum": ["HPI Clear", "Cat N", "Cat S"] },
-        "hpiNote": { "type": "string", "maxLength": 500 },
-        "ulezStatus": { "type": "string", "enum": ["ULEZ Compliant", "ULEZ Exempt", "Non-ULEZ"] },
-        "motExpiry": { "type": "string", "minLength": 2, "maxLength": 32 },
-        "v5cStatus": { "type": "string", "enum": ["V5C Present", "V5C Applied For (V62)"] },
-        "keysCount": { "type": "number" },
-        "lotNumber": { "type": "string", "minLength": 1, "maxLength": 24 },
-        "auctionGrade": { "type": "string", "enum": ["Grade 1", "Grade 2", "Grade 3", "Grade 4"] },
-        "location": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "serviceHistory": { "type": "string", "maxLength": 200 },
-        "description": { "type": "string", "maxLength": 2000 },
-        "pricingBasis": { "type": "string", "enum": ["Guide Price", "Reserve Met", "Near Reserve", "Buy It Now", "Hammer Sold"] },
-        "priceGbp": { "type": "number" },
-        "buyersPremiumRate": { "type": "number" },
-        "onlineFeeGbp": { "type": "number" },
-        "status": { "type": "string", "enum": ["Upcoming", "Available", "Under Offer", "Sold"] },
-        "featured": { "type": "boolean" },
-        "published": { "type": "boolean" },
-        "isSample": { "type": "boolean" },
-        "coverUrl": { "type": "string", "maxLength": 1000 },
-        "coverThumbUrl": { "type": "string", "maxLength": 1000 },
-        "images": { "type": "array" },
-        "auctionSheet": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "make": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "trim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "year": {
+          "type": "number"
+        },
+        "mileage": {
+          "type": "number"
+        },
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": [
+            "Petrol",
+            "Diesel",
+            "Plug-in Hybrid",
+            "Hybrid",
+            "Electric"
+          ]
+        },
+        "transmission": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "engineSize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "hpiStatus": {
+          "type": "string",
+          "enum": [
+            "HPI Clear",
+            "Cat N",
+            "Cat S"
+          ]
+        },
+        "hpiNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ulezStatus": {
+          "type": "string",
+          "enum": [
+            "ULEZ Compliant",
+            "ULEZ Exempt",
+            "Non-ULEZ"
+          ]
+        },
+        "motExpiry": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "v5cStatus": {
+          "type": "string",
+          "enum": [
+            "V5C Present",
+            "V5C Applied For (V62)"
+          ]
+        },
+        "keysCount": {
+          "type": "number"
+        },
+        "lotNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "auctionGrade": {
+          "type": "string",
+          "enum": [
+            "Grade 1",
+            "Grade 2",
+            "Grade 3",
+            "Grade 4"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "serviceHistory": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "pricingBasis": {
+          "type": "string",
+          "enum": [
+            "Guide Price",
+            "Reserve Met",
+            "Near Reserve",
+            "Buy It Now",
+            "Hammer Sold"
+          ]
+        },
+        "priceGbp": {
+          "type": "number"
+        },
+        "buyersPremiumRate": {
+          "type": "number"
+        },
+        "onlineFeeGbp": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Upcoming",
+            "Available",
+            "Under Offer",
+            "Sold"
+          ]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "coverThumbUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "images": {
+          "type": "array"
+        },
+        "auctionSheet": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "auctionAt": {
+          "type": "string",
+          "description": "London local sale time, YYYY-MM-DDTHH:mm or blank"
+        },
+        "viewingSlots": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "string"
+          }
+        },
+        "soldOn": {
+          "type": "string",
+          "maxLength": 10
+        }
       },
       "required": [
-        "vrm", "make", "model", "trim", "year", "mileage", "colour", "fuelType",
-        "transmission", "engineSize", "hpiStatus", "hpiNote", "ulezStatus",
-        "motExpiry", "v5cStatus", "keysCount", "lotNumber", "auctionGrade",
-        "location", "serviceHistory", "description", "pricingBasis", "priceGbp",
-        "buyersPremiumRate", "onlineFeeGbp", "status", "featured", "published",
-        "coverUrl", "coverThumbUrl", "images", "createdAt", "updatedAt"
+        "vrm",
+        "make",
+        "model",
+        "trim",
+        "year",
+        "mileage",
+        "colour",
+        "fuelType",
+        "transmission",
+        "engineSize",
+        "hpiStatus",
+        "hpiNote",
+        "ulezStatus",
+        "motExpiry",
+        "v5cStatus",
+        "keysCount",
+        "lotNumber",
+        "auctionGrade",
+        "location",
+        "serviceHistory",
+        "description",
+        "pricingBasis",
+        "priceGbp",
+        "buyersPremiumRate",
+        "onlineFeeGbp",
+        "status",
+        "featured",
+        "published",
+        "coverUrl",
+        "coverThumbUrl",
+        "images",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "Guide": {
@@ -95,21 +279,67 @@
       "description": "British-English buyer guide authored in Markdown.",
       "type": "object",
       "properties": {
-        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
-        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
-        "summary": { "type": "string", "minLength": 10, "maxLength": 320 },
-        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
-        "bodyMarkdown": { "type": "string", "minLength": 20, "maxLength": 20000 },
-        "coverUrl": { "type": "string", "maxLength": 1000 },
-        "coverStoragePath": { "type": "string", "maxLength": 300 },
-        "readMinutes": { "type": "number" },
-        "published": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "bodyMarkdown": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 20000
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "coverStoragePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "readMinutes": {
+          "type": "number"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "slug", "title", "summary", "category", "bodyMarkdown", "coverUrl",
-        "coverStoragePath", "readMinutes", "published", "createdAt", "updatedAt"
+        "slug",
+        "title",
+        "summary",
+        "category",
+        "bodyMarkdown",
+        "coverUrl",
+        "coverStoragePath",
+        "readMinutes",
+        "published",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "Sponsor": {
@@ -117,24 +347,82 @@
       "description": "Direct automotive partner sponsor banner with fixed placement and active window.",
       "type": "object",
       "properties": {
-        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "headline": { "type": "string", "minLength": 4, "maxLength": 160 },
-        "subtext": { "type": "string", "minLength": 4, "maxLength": 220 },
-        "ctaLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "targetUrl": { "type": "string", "minLength": 4, "maxLength": 400 },
-        "placement": { "type": "string", "enum": ["guides_top", "catalogue_mid"] },
-        "bannerUrl": { "type": "string", "maxLength": 1000 },
-        "bannerStoragePath": { "type": "string", "maxLength": 300 },
-        "startDate": { "type": "string", "minLength": 8, "maxLength": 20 },
-        "endDate": { "type": "string", "minLength": 8, "maxLength": 20 },
-        "active": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "subtext": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 220
+        },
+        "ctaLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "targetUrl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 400
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "guides_top",
+            "catalogue_mid"
+          ]
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "bannerStoragePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "name", "headline", "subtext", "ctaLabel", "targetUrl", "placement",
-        "bannerUrl", "bannerStoragePath", "startDate", "endDate", "active",
-        "createdAt", "updatedAt"
+        "name",
+        "headline",
+        "subtext",
+        "ctaLabel",
+        "targetUrl",
+        "placement",
+        "bannerUrl",
+        "bannerStoragePath",
+        "startDate",
+        "endDate",
+        "active",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "AdSlot": {
@@ -142,87 +430,308 @@
       "description": "Ad Manager configuration per placement supporting direct sponsors, GDPR-gated AdSense, or off.",
       "type": "object",
       "properties": {
-        "slotId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "label": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "visibility": { "type": "string", "enum": ["public"] },
-        "mode": { "type": "string", "enum": ["direct", "adsense", "off"] },
-        "adsenseSlotId": { "type": "string", "maxLength": 64 },
-        "reservedHeightPx": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "slotId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "adsense",
+            "off"
+          ]
+        },
+        "adsenseSlotId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reservedHeightPx": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["slotId", "label", "visibility", "mode", "adsenseSlotId", "reservedHeightPx", "updatedAt"]
+      "required": [
+        "slotId",
+        "label",
+        "visibility",
+        "mode",
+        "adsenseSlotId",
+        "reservedHeightPx",
+        "updatedAt"
+      ]
     },
     "Enquiry": {
       "title": "Enquiry",
       "description": "Buyer vehicle or inspection enquiry — strictly admin-readable for PII isolation.",
       "type": "object",
       "properties": {
-        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "vehicleTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
-        "vrm": { "type": "string", "minLength": 2, "maxLength": 16 },
-        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "phone": { "type": "string", "maxLength": 32 },
-        "message": { "type": "string", "minLength": 5, "maxLength": 1200 },
-        "status": { "type": "string", "enum": ["New", "Replied", "Archived"] },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vehicleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "vrm": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "New",
+            "Replied",
+            "Confirmed",
+            "Declined",
+            "Archived"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "appointment": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "sent",
+            "failed"
+          ]
+        }
       },
-      "required": ["vehicleId", "vehicleTitle", "vrm", "fullName", "email", "phone", "message", "status", "createdAt", "updatedAt"]
+      "required": [
+        "vehicleId",
+        "vehicleTitle",
+        "vrm",
+        "fullName",
+        "email",
+        "phone",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "SiteSettings": {
       "title": "SiteSettings",
       "description": "UK dealership contact, auction centres, and cookie-gated analytics/AdSense settings.",
       "type": "object",
       "properties": {
-        "companyName": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "tagline": { "type": "string", "minLength": 4, "maxLength": 200 },
-        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
-        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
-        "addressEnfield": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "addressHeathrow": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "addressDartford": { "type": "string", "minLength": 5, "maxLength": 160 },
-        "openingHours": { "type": "string", "minLength": 4, "maxLength": 120 },
-        "defaultBuyersPremiumNote": { "type": "string", "minLength": 4, "maxLength": 240 },
-        "adsenseClientId": { "type": "string", "maxLength": 64 },
-        "gaMeasurementId": { "type": "string", "maxLength": 64 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "addressEnfield": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "addressHeathrow": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "addressDartford": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "openingHours": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "defaultBuyersPremiumNote": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240
+        },
+        "adsenseClientId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "gaMeasurementId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "companyNumber": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "registeredOffice": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "biddingInfo": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "termsText": {
+          "type": "string",
+          "maxLength": 18000
+        },
+        "privacyText": {
+          "type": "string",
+          "maxLength": 18000
+        },
+        "retention": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "brandIcon": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "heroImage": {
+          "type": "string",
+          "maxLength": 2048
+        }
       },
       "required": [
-        "companyName", "tagline", "phone", "email", "addressEnfield",
-        "addressHeathrow", "addressDartford", "openingHours",
-        "defaultBuyersPremiumNote", "adsenseClientId", "gaMeasurementId", "updatedAt"
+        "companyName",
+        "tagline",
+        "phone",
+        "email",
+        "addressEnfield",
+        "addressHeathrow",
+        "addressDartford",
+        "openingHours",
+        "defaultBuyersPremiumNote",
+        "adsenseClientId",
+        "gaMeasurementId",
+        "updatedAt"
+      ]
+    },
+    "ViewingHold": {
+      "type": "object",
+      "title": "ViewingHold",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId"
       ]
     }
   },
   "firestore": {
     "/admin_users/{uid}": {
-      "schema": { "$ref": "#/entities/AdminUser" },
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
       "description": "Admin authorization registry; read-only to self or admins, managed via Firebase Console."
     },
     "/vehicles/{vehicleId}": {
-      "schema": { "$ref": "#/entities/Vehicle" },
+      "schema": {
+        "$ref": "#/entities/Vehicle"
+      },
       "description": "Live UK vehicle inventory; published items publicly readable, admin-only writes."
     },
     "/guides/{guideId}": {
-      "schema": { "$ref": "#/entities/Guide" },
+      "schema": {
+        "$ref": "#/entities/Guide"
+      },
       "description": "UK buyer guides authored in Markdown; published items publicly readable, admin-only writes."
     },
     "/sponsors/{sponsorId}": {
-      "schema": { "$ref": "#/entities/Sponsor" },
+      "schema": {
+        "$ref": "#/entities/Sponsor"
+      },
       "description": "Direct automotive partner sponsor banners; active sponsors publicly readable, admin-only writes."
     },
     "/ad_slots/{slotId}": {
-      "schema": { "$ref": "#/entities/AdSlot" },
+      "schema": {
+        "$ref": "#/entities/AdSlot"
+      },
       "description": "Ad Manager slot mode configuration (direct / adsense / off)."
     },
     "/enquiries/{enquiryId}": {
-      "schema": { "$ref": "#/entities/Enquiry" },
+      "schema": {
+        "$ref": "#/entities/Enquiry"
+      },
       "description": "Buyer vehicle enquiries; created only via App Check-enforced Cloud Function with rate limiting; admin-only read/manage."
     },
     "/site_settings/{settingId}": {
-      "schema": { "$ref": "#/entities/SiteSettings" },
+      "schema": {
+        "$ref": "#/entities/SiteSettings"
+      },
       "description": "UK company contact, auction centres, and analytics/AdSense configuration."
+    },
+    "/viewing_holds/{vehicleAndTime}": {
+      "schema": {
+        "$ref": "#/entities/ViewingHold"
+      },
+      "description": "Server-managed link from a vehicle and viewing time to an enquiry."
     }
   }
 }
