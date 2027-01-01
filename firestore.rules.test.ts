@@ -79,3 +79,23 @@ test('Dirty Dozen 7-12: Direct public enquiry creates blocked, enquiry PII admin
   assert.equal(ID_PATTERN.test('veh_101-defender'), true);
   assert.equal(ID_PATTERN.test('../admin$bad'), false);
 });
+
+test('Dealer URLs use their own entry and stay out of the public catalogue', () => {
+  const { hosting } = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
+  const paths = hosting.rewrites.map((r: { source: string }) => r.source);
+  for (const source of ['/admin', '/admin/**']) {
+    const idx = paths.indexOf(source);
+    assert.ok(idx >= 0 && idx < paths.indexOf('**'));
+    assert.equal(hosting.rewrites[idx].destination, '/admin.html');
+  }
+  assert.match(fs.readFileSync('admin.html', 'utf8'), /name="robots" content="noindex/);
+  assert.doesNotMatch(fs.readFileSync('src/App.tsx', 'utf8'), /AdminPortal|DealerWorkspace/);
+  assert.doesNotMatch(fs.readFileSync('src/components/Shared.tsx', 'utf8'), /href="\/admin|Dealer admin/i);
+});
+
+test('Both Firestore and Storage require active owner or admin membership', () => {
+  for (const rules of [rulesSource, storageRules]) {
+    assert.match(rules, /\.data\.active == true/);
+    assert.match(rules, /\.data\.role in \['admin', 'owner'\]/);
+  }
+});

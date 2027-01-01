@@ -6,19 +6,11 @@ import { getFriendlyErrorMessage } from '../../utils/validation';
 
 interface AdminLoginGateProps {
   user: User | null;
-  authLoading: boolean;
-  checkingAdmin: boolean;
-  isAdmin: boolean;
+  checking: boolean;
   onBackToSite: () => void;
 }
 
-export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
-  user,
-  authLoading,
-  checkingAdmin,
-  isAdmin,
-  onBackToSite,
-}) => {
+export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ user, checking, onBackToSite }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -57,7 +49,34 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
     }
   };
 
-  if (authLoading || checkingAdmin) {
+  const [delayed, setDelayed] = useState(false);
+  React.useEffect(() => {
+    if (!checking) {
+      setDelayed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setDelayed(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, [checking]);
+  if (checking && delayed) {
+    return (
+      <main className="sign-in">
+        <div className="login-panel max-w-md space-y-4 rounded-lg bg-white p-7">
+          <h1>Still checking access</h1>
+          <p>Check your connection and try again.</p>
+          <div className="actions">
+            <button className="btn" onClick={() => location.reload()}>
+              Retry
+            </button>
+            <button className="btn light" onClick={onBackToSite}>
+              Back to catalogue
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (checking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
         <div className="flex items-center gap-2.5 text-sm font-medium text-[#4B5563]">
@@ -69,7 +88,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
   }
 
   // Signed in, but NOT authorised in admin_users/{uid} — never expose raw UIDs or emails
-  if (user && !isAdmin) {
+  if (user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
         <div className="w-full max-w-xl space-y-5 rounded-lg border border-[#E5E7EB] bg-white p-7">
@@ -80,7 +99,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
                 Administrator Access Not Authorised
               </h1>
               <p className="mt-1 text-sm text-[#4B5563]">
-                This account is not listed as an active administrator. For security, accounts cannot
+                This account has no active owner or administrator access. For security, accounts cannot
                 grant themselves admin rights from the web app.
               </p>
             </div>
@@ -111,7 +130,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
   }
 
   return (
-    <div className="sign-in">
+    <main className="sign-in" aria-label="Dealer sign in">
       <div className="login-panel w-full max-w-md space-y-5">
         <button
           type="button"
@@ -136,7 +155,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
           <form onSubmit={handleEmailSignIn} className="mt-6 space-y-4">
             <div>
               <label htmlFor="admin-email" className="block text-xs font-semibold text-[#111827]">
-                Administrator Email
+                Email address
               </label>
               <input
                 id="admin-email"
@@ -146,7 +165,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@example.co.uk"
+                placeholder="Your work email"
                 className="mt-1 w-full rounded-md border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
               />
             </div>
@@ -200,11 +219,11 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({
           </button>
 
           <p className="mt-5 border-t border-[#E5E7EB] pt-4 text-[11px] leading-relaxed text-[#6B7280]">
-            Restricted to verified administrator accounts. Unauthorised accounts cannot view enquiries or
-            edit stock.
+            Restricted to authorised owners and administrators. Unauthorised accounts cannot view
+            enquiries or edit stock.
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

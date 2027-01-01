@@ -32,7 +32,7 @@ service cloud.firestore {
       return isSignedIn()
         && exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
-        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin';
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role in ['admin', 'owner'];
     }
 
     // 3. Validation Blueprints (Anti-Update-Gap — no existing()/diff() inside)

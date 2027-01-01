@@ -1,142 +1,83 @@
-import { Mark } from '../Shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { dashboard } from '../../services/cmsFirebase';
-import './admin.css';
-import React, { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { BookOpen, Car, ExternalLink, Inbox, LogOut, Megaphone, Settings } from 'lucide-react';
-import { auth } from '../../firebase';
-import { checkIsAdmin } from '../../services/cmsFirebase';
+import { doc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
+import { auth, db } from '../../firebase';
 import { AdminLoginGate } from './AdminLoginGate';
-import { AdminInventoryTab } from './AdminInventoryTab';
-import { AdminGuidesTab } from './AdminGuidesTab';
-import { AdminAdsTab } from './AdminAdsTab';
-import { AdminEnquiriesTab } from './AdminEnquiriesTab';
-import { AdminSettingsTab } from './AdminSettingsTab';
+
+const DealerWorkspace = lazy(() => import('./DealerWorkspace'));
 
 interface AdminPortalProps {
   currentPath: string;
   onNavigate: (path: string) => void;
 }
 
-export const AdminPortal: React.FC<AdminPortalProps> = ({ currentPath, onNavigate }) => {
+export function AdminPortal({ currentPath, onNavigate }: AdminPortalProps) {
   const cache = useQueryClient();
-  const [user, setUser] = useState<User | null>(auth.currentUser);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [checkingAdmin, setCheckingAdmin] = useState<boolean>(false);
-  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [access, setAccess] = useState<'checking' | 'denied' | 'granted'>('checking');
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthLoading(false);
-      if (!nextUser) {
-        cache.removeQueries({ queryKey: ['admin'] });
-        setIsAdmin(false);
-        return;
+    let stopRole: Unsubscribe | undefined;
+    let generation = 0;
+    const stopAuth = onAuthStateChanged(auth, (next) => {
+      const id = ++generation;
+      stopRole?.();
+      cache.clear();
+      setUser(next);
+      setAccess(next ? 'checking' : 'denied');
+      if (!next) return;
+      function update(approved: boolean) {
+        if (id !== generation) return;
+        if (!approved) cache.clear();
+        setAccess(approved ? 'granted' : 'denied');
       }
-      setCheckingAdmin(true);
-      try {
-        const authorised = await checkIsAdmin(nextUser);
-        setIsAdmin(authorised);
-      } catch {
-        setIsAdmin(false);
-      } finally {
-        setCheckingAdmin(false);
-      }
+      // Require a server-confirmed registry record and revoke the UI on a role change.
+      stopRole = onSnapshot(
+        doc(db, 'admin_users', next.uid),
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+            if (id === generation) {
+              cache.clear();
+              setAccess('checking');
+            }
+            return;
+          }
+          const record = snapshot.data();
+          update(record?.active === true && (record.role === 'admin' || record.role === 'owner'));
+        },
+        () => update(false),
+      );
     });
-    return () => unsub();
-  }, []);
+    return () => {
+      generation++;
+      stopRole?.();
+      stopAuth();
+    };
+  }, [cache]);
 
-  if (authLoading || checkingAdmin || !user || !isAdmin) {
+  useEffect(() => {
+    document.title =
+      (access === 'granted' ? 'Dealer workspace' : 'Dealer sign in') + ' | London Auto Auctions';
+  }, [access]);
+
+  if (!user || access !== 'granted')
     return (
       <AdminLoginGate
-        user={user}
-        authLoading={authLoading}
-        checkingAdmin={checkingAdmin}
-        isAdmin={isAdmin}
+        user={user ?? null}
+        checking={user === undefined || access === 'checking'}
         onBackToSite={() => onNavigate('/')}
       />
     );
-  }
-
-  return <Console currentPath={currentPath} onNavigate={onNavigate} logout={() => signOut(auth)} />;
-};
-export function Console({
-  currentPath,
-  onNavigate,
-  logout,
-}: {
-  currentPath: string;
-  onNavigate: (to: string) => void;
-  logout: () => void;
-}) {
-  const { data: counts, isError } = useQuery({
-    queryKey: ['admin', 'dashboard'],
-    queryFn: dashboard,
-    refetchInterval: 60000,
-  });
-  const tabs = [
-    { path: '/admin', label: 'Inventory', icon: Car },
-    { path: '/admin/enquiries', label: 'Enquiries', icon: Inbox },
-    { path: '/admin/guides', label: 'Buying guides', icon: BookOpen },
-    { path: '/admin/ads', label: 'Advertising', icon: Megaphone },
-    { path: '/admin/settings', label: 'Site settings', icon: Settings },
-  ];
-  const active = tabs.find((t) => t.path === currentPath) || tabs[0];
-  const activePath = active.path;
   return (
-    <div className="office">
-      <aside className="rail">
-        <Mark />
-        <p>DEALER WORKSPACE</p>
-        <nav>
-          {tabs.map((t) => (
-            <button
-              key={t.path}
-              aria-current={t === active ? 'page' : undefined}
-              onClick={() => onNavigate(t.path)}
-            >
-              <t.icon size={18} />
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <div className="railbase">
-          <button onClick={() => onNavigate('/')}>
-            <ExternalLink size={17} />
-            Public catalogue
-          </button>
-          <button onClick={logout}>
-            <LogOut size={17} />
-            Sign out
-          </button>
-        </div>
-      </aside>
-      <main className="desk">
-        <div className="flexrow desktitle">
-          <h1>{activePath === '/admin' ? 'Vehicle inventory' : active.label}</h1>
-          <span>
-            {new Date().toLocaleDateString('en-GB', { dateStyle: 'full', timeZone: 'Europe/London' })}
-          </span>
-        </div>
-        {activePath === '/admin' && (
-          <section className="metrics">
-            {['Total stock', 'Available', 'Upcoming', 'New enquiries'].map((t, i) => (
-              <div key={t}>
-                <span>{t}</span>
-                <strong>{counts?.[i] ?? '–'}</strong>
-              </div>
-            ))}
-            {isError && <p role="alert">Counts unavailable</p>}
-          </section>
-        )}
-        {activePath === '/admin' && <AdminInventoryTab />}
-        {activePath === '/admin/guides' && <AdminGuidesTab />}
-        {activePath === '/admin/ads' && <AdminAdsTab />}
-        {activePath === '/admin/enquiries' && <AdminEnquiriesTab />}
-        {activePath === '/admin/settings' && <AdminSettingsTab />}
-      </main>
-    </div>
+    <Suspense fallback={<p role="status">Loading inventory…</p>}>
+      <DealerWorkspace
+        key={user.uid}
+        currentPath={currentPath}
+        onNavigate={onNavigate}
+        logout={() => void signOut(auth)}
+      />
+    </Suspense>
   );
 }

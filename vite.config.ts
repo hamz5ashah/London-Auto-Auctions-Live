@@ -2,13 +2,34 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Connect } from 'vite';
+
+// Keep the dealer entry separate on direct visits, tab reloads and deep links.
+const serveDealer: Connect.NextHandleFunction = (req, res, next) => {
+  const original = req.url || '/';
+  const pathname = original.split('?')[0];
+  if (pathname === '/admin' || pathname === '/admin.html' || pathname.startsWith('/admin/')) {
+    req.url = '/admin.html' + original.slice(pathname.length);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+  next();
+};
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'dealer-entry',
+        configureServer(server) {
+          server.middlewares.use(serveDealer);
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use(serveDealer);
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -32,6 +53,10 @@ export default defineConfig(() => {
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     build: {
       rolldownOptions: {
+        input: {
+          index: path.resolve(import.meta.dirname, 'index.html'),
+          admin: path.resolve(import.meta.dirname, 'admin.html'),
+        },
         output: {
           codeSplitting: {
             groups: [

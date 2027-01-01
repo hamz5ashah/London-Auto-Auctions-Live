@@ -95,6 +95,42 @@ async function setup() {
     viewingSlots: [slot],
     updatedAt: serverTimestamp(),
   });
+  const owner = client(
+    initializeApp({ projectId: process.env.GCLOUD_PROJECT, apiKey: 'demo' }, 'owner'),
+  );
+  connectFirestoreEmulator(owner, '127.0.0.1', port, { mockUserToken: { sub: 'owner' } });
+  const membership = db.doc('admin_users/owner');
+  const ownerLot = doc(owner, 'vehicles/owner-draft');
+  const deny = (e) => e.code === 'permission-denied';
+  try {
+    await assert.rejects(setDoc(doc(owner, membership.path), { role: 'owner', active: true }), deny);
+    await membership.set({ role: 'owner', active: true });
+    await setDoc(ownerLot, {
+      ...v,
+      published: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const photo = { ...v.images[0], caption: 'Front view' };
+    const edit = () =>
+      updateDoc(ownerLot, { trim: 'Owner edit', images: [photo], updatedAt: serverTimestamp() });
+    await edit();
+    const saved = (await getDoc(ownerLot)).data();
+    assert.equal(saved.trim, 'Owner edit');
+    assert.equal(saved.images[0].caption, 'Front view');
+    await membership.update({ active: false });
+    await assert.rejects(edit(), deny);
+    await assert.rejects(getDoc(ownerLot), deny);
+    await membership.update({ active: true, role: 'buyer' });
+    await assert.rejects(edit(), deny);
+    await assert.rejects(getDoc(ownerLot), deny);
+    console.log(
+      'PASS owner inventory and photo metadata writes, blocked inactive, buyer and self-granted access',
+    );
+  } finally {
+    await terminate(owner);
+    await db.doc('vehicles/owner-draft').delete();
+  }
   await db.doc('vehicles/draft').set({ ...v, published: false });
   await db.doc('vehicles/fixture').set({ ...v, isSample: true });
   await db
@@ -120,7 +156,8 @@ async function setup() {
   const head = await (await get('/vehicles/veh-lr-defender-110')).text();
   assert.match(head, /<title>2023 Land Rover Defender 110/);
   assert.match(head, /property="og:image" content="https?:[^"]+lot_defender_110.webp"/);
-  assert(!(await (await get('/sitemap.xml')).text()).includes('draft'));
+  const sitemap = await (await get('/sitemap.xml')).text();
+  assert(!sitemap.includes('draft') && !sitemap.includes('/admin'));
   console.log('PASS public index, unpublished 404, shared link metadata, sitemap');
   const send = (vehicleId, email, appointment = '') =>
     submitEnquiry.run({

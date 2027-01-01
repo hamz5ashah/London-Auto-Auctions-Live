@@ -12,7 +12,7 @@ service firebase.storage {
       return request.auth != null
         && firestore.exists(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid))
         && firestore.get(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid)).data.active == true
-        && firestore.get(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid)).data.role == 'admin';
+        && firestore.get(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid)).data.role in ['admin', 'owner'];
     }
 
     function isSafeImage(maxBytes) {

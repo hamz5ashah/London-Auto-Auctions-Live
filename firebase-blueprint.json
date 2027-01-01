@@ -24,7 +24,8 @@
         "role": {
           "type": "string",
           "enum": [
-            "admin"
+            "admin",
+            "owner"
           ]
         },
         "active": {

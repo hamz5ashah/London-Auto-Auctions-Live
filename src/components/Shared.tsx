@@ -169,7 +169,6 @@ export function Footer() {
           <a href="/terms">Terms</a>
           <a href="/privacy">Privacy</a>
           <button onClick={openCookies}>Cookie preferences</button>
-          <a href="/admin">Dealer admin</a>
         </div>
       </div>
     </footer>

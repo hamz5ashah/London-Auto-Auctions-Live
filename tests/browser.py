@@ -14,6 +14,8 @@ def serve(route):
     u = urlsplit(route.request.url)
     if u.hostname != "local.test":
         return route.abort()
+    if u.path == "/admin" or u.path.startswith("/admin/"):
+        return route.fulfill(path=build / "admin.html")
     f = build / u.path.lstrip("/")
     return route.fulfill(path=f if f.is_file() else build / "index.html")
 
@@ -64,7 +66,21 @@ def run(b, w, h):
     def wait(t):
         text(t).wait_for()
 
+    def buyer_only():
+        assert not p.locator(
+            'a[href^="/admin"], #admin-email, .office, .sign-in'
+        ).count()
+        assert not re.search(
+            r"dealer (admin|sign in|workspace)|admin (panel|login)",
+            p.locator("body").inner_text(),
+            re.I,
+        )
+        assert not p.evaluate(
+            r"""performance.getEntriesByType('resource').some(e=>/\/assets\/(admin-|DealerWorkspace-)/.test(e.name))"""
+        )
+
     def overflow():
+        buyer_only()
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
             w,
             p.url,
@@ -98,6 +114,11 @@ def run(b, w, h):
     btn("Accept all").click()
     if w in (1440, 390, 320, 768):
         shot(p, "Catalogue-" + str(w))
+    if btn("Menu").is_visible():
+        btn("Menu").click()
+        expect(p.get_by_role("dialog", name="Menu")).to_be_visible()
+        buyer_only()
+        p.keyboard.press("Escape")
     btn("Cookie preferences").click()
     expect(p.locator("dialog input:checked")).to_have_count(2)
     p.keyboard.press("Escape")
@@ -196,10 +217,23 @@ def run(b, w, h):
             with p.expect_download() as file:
                 p.get_by_text("Add to calendar", exact=True).first.click()
             assert "BEGIN:VEVENT" in file.value.path().read_text()
+    for url in ["/admin", "/admin/", "/admin/settings"]:
+        load(p, url)
+        expect(p.get_by_role("heading", name="Dealer sign in")).to_be_visible()
+        expect(p.locator("#admin-password")).to_be_visible()
+        assert "noindex" in p.locator('meta[name="robots"]').get_attribute("content")
+        assert not p.locator("footer, .office, .mast, .cookies, .desk").count()
+        assert not p.evaluate(
+            "performance.getEntriesByType('resource').some(e=>e.name.includes('DealerWorkspace-') || e.name.includes('/api/'))"
+        )
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    btn("Back to catalogue").click()
+    wait("2023 Land Rover Defender 110")
+    buyer_only()
     print(
         "PASS",
         w,
-        "cookies, search, filters, reset, prices, history, sold, zoom, lists, navigation, calendar export and layout",
+        "cookies, search, filters, reset, prices, history, sold, zoom, lists, navigation, calendar export, layout and dealer separation",
     )
     p.close()
 
