@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+functions/lib/
+functions/shell.html
+demo-build/
+
+test-results/
+__pycache__/

@@ -3,12 +3,7 @@ export type UlezStatus = 'ULEZ Compliant' | 'ULEZ Exempt' | 'Non-ULEZ';
 export type V5cStatus = 'V5C Present' | 'V5C Applied For (V62)';
 export type FuelType = 'Petrol' | 'Diesel' | 'Plug-in Hybrid' | 'Hybrid' | 'Electric';
 export type AuctionGrade = 'Grade 1' | 'Grade 2' | 'Grade 3' | 'Grade 4';
-export type PricingBasis =
-  | 'Guide Price'
-  | 'Reserve Met'
-  | 'Near Reserve'
-  | 'Buy It Now'
-  | 'Hammer Sold';
+export type PricingBasis = 'Guide Price' | 'Reserve Met' | 'Near Reserve' | 'Buy It Now' | 'Hammer Sold';
 export type VehicleStatus = 'Upcoming' | 'Available' | 'Under Offer' | 'Sold';
 
 export interface VehicleImage {
@@ -63,6 +58,9 @@ export interface Vehicle {
   featured: boolean;
   published: boolean;
   isSample?: boolean;
+  auctionAt?: string;
+  soldOn?: string;
+  viewingSlots?: string[];
   coverUrl: string;
   coverThumbUrl: string;
   images: VehicleImage[];
@@ -123,12 +121,14 @@ export interface AdSlot {
   updatedAtMs: number;
 }
 
-export type EnquiryStatus = 'New' | 'Replied' | 'Archived';
+export type EnquiryStatus = 'New' | 'Replied' | 'Archived' | 'Confirmed' | 'Declined';
 
 export interface Enquiry {
   id: string;
   vehicleId: string;
   vehicleTitle: string;
+  appointment?: string;
+  delivery?: string;
   vrm: string;
   fullName: string;
   email: string;
@@ -142,6 +142,14 @@ export interface Enquiry {
 export interface SiteSettings {
   companyName: string;
   tagline: string;
+  brandIcon?: string;
+  heroImage?: string;
+  companyNumber?: string;
+  registeredOffice?: string;
+  biddingInfo?: string;
+  retention?: string;
+  termsText?: string;
+  privacyText?: string;
   phone: string;
   email: string;
   addressEnfield: string;

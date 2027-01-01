@@ -11,11 +11,12 @@
    - All create, update, and delete mutations are strictly admin-only and validate every required field, string size bound, array bound (`images.size() <= 20`), and server timestamps (`request.time`).
 3. **Buyer Enquiries (`/enquiries/{enquiryId}`) & Rate Limits (`/enquiry_rate_limits/{rateKey}`) — PII Isolation**:
    - Direct public writes to `/enquiries` are blocked (`allow create: if false`).
-   - Enquiries are submitted exclusively through the `submitEnquiry` Cloud Function (`europe-west2`), which enforces Firebase App Check (reCAPTCHA v3), validates all inputs and honeypot, applies per-client rate limiting via `/enquiry_rate_limits`, writes the enquiry with the Admin SDK, and sends an email notification.
-   - `/enquiry_rate_limits` denies all client read/write access.
+   - Enquiries are submitted exclusively through the `submitEnquiry` Cloud Function (`europe-west2`), which enforces Firebase App Check (reCAPTCHA v3), validates all inputs and honeypot, applies per-client rate limiting via `/enquiry_rate_limits`, writes the enquiry with the Admin SDK, and attempts a staff email notification. The delivery state is stored independently.
+   - Both `/enquiry_rate_limits` and `/viewing_holds` deny direct client reads and writes. The callable validates a vehicle and time again before creating an enquiry and setting its hold in one transaction.
+   - The public catalogue returns available viewing times only. Declining or deleting a request releases its slot. Confirmation requires the current hold to point to the same request.
    - Only admins can `get`, `list`, `update` (`status` + `updatedAt` only), or `delete` enquiries.
 4. **Firebase Storage (`storage.rules`)**:
-   - Public read for published folders (`vehicles/{id}/gallery/*`, `vehicles/{id}/sheets/*`, `guides/*`, `sponsors/*`).
+   - Public read for media folders (`vehicles/{id}/gallery/*`, `vehicles/{id}/sheets/*`, `guides/*`, `sponsors/*`, `branding/*`). Upload only media cleared for public access, including on draft listings.
    - Admin-only upload/delete via `admin_users/{uid}` with image MIME allowlist (`image/webp`, `image/jpeg`, `image/png`) and explicit byte caps.
    - Every uploaded auction sheet and vehicle photo is re-encoded client-side via Canvas to strip GPS and EXIF metadata before upload.
 

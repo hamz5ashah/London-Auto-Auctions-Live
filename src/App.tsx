@@ -1,27 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import { Header } from './components/Header';
-import { Footer } from './components/Footer';
+import { publicSettings } from '../functions/src/market';
+import { Header, Footer, Loading } from './components/Shared';
+import { Consent } from './components/CookieConsentBar';
 import { CataloguePage } from './components/CataloguePage';
-import { VehicleDetailPage } from './components/VehicleDetailPage';
-import { SoldArchivePage } from './components/SoldArchivePage';
-import { GuidesPage } from './components/GuidesPage';
-import { ContactPage, PrivacyPolicyPage, TermsPage } from './components/LegalAndContactPages';
-import { NotFoundPage } from './components/NotFoundPage';
-import { CookieConsentBar } from './components/CookieConsentBar';
-
-const AdminPortal = lazy(() =>
-  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+import { Store, read, title, type Info } from './services/store';
+import type { CookiePreferences, Vehicle } from './types/cms';
+const Detail = lazy(() => import('./components/VehicleDetailPage'));
+const Other = lazy(() => import('./components/Pages'));
+const Admin = lazy(() =>
+  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal })),
 );
-import {
-  DEFAULT_SITE_SETTINGS,
-  fetchActiveSponsors,
-  fetchAdSlots,
-  fetchSiteSettings,
-} from './services/cmsFirebase';
-import type { CookiePreferences } from './types/cms';
-
 const COOKIE_PREFS_KEY = 'laa_uk_gdpr_prefs_v2';
 
 function loadCookiePrefs(): CookiePreferences {
@@ -47,63 +36,143 @@ function loadCookiePrefs(): CookiePreferences {
   };
 }
 
-function normalizePath(pathname: string): string {
-  if (!pathname || pathname === '/') return '/';
-  return pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+const lists = ['watch', 'compare'] as const;
+function load(k: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('laa:' + k) || '[]');
+    return Array.isArray(v) ? v.filter((s) => typeof s === 'string') : [];
+  } catch {
+    return [];
+  }
 }
-
 export default function App() {
-  const [currentPath, setCurrentPath] = useState<string>(() =>
-    normalizePath(window.location.pathname)
-  );
-  const [cookiePrefs, setCookiePrefs] = useState<CookiePreferences>(() => loadCookiePrefs());
+  const [url, setUrl] = useState(() => new URL(location.href));
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const [menu, setMenu] = useState(false);
+  const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
+  const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
   const [cookieModalOpen, setCookieModalOpen] = useState(false);
-
-  const navigate = useCallback((nextPath: string) => {
-    const normalized = normalizePath(nextPath);
-    if (normalized !== normalizePath(window.location.pathname)) {
-      window.history.pushState({}, '', normalized);
+  const [ids, setIds] = useState(() => ({ watch: load('watch'), compare: load('compare') }));
+  const [toast, msg] = useState('');
+  const timer = useRef(0);
+  function toggle(id: string, k: (typeof lists)[number]) {
+    const current = ids[k],
+      exists = current.includes(id);
+    if (!exists && k === 'compare' && current.length >= 3) {
+      msg('Compare up to three vehicles. Remove one to add another.');
+    } else {
+      const next = exists ? current.filter((x) => x !== id) : [...current, id];
+      setIds({ ...ids, [k]: next });
+      try {
+        localStorage.setItem('laa:' + k, JSON.stringify(next));
+      } catch {}
+      msg((exists ? 'Removed from ' : 'Added to ') + (k === 'watch' ? 'watchlist' : 'comparison'));
     }
-    setCurrentPath(normalized);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => msg(''), 2500);
+  }
+  const site = useQuery({
+    queryKey: ['publicSite'],
+    queryFn: () => read<Info>('site'),
+    enabled: !isAdminRoute,
+  });
+  const stock = useQuery({
+    queryKey: ['stock'],
+    queryFn: () => read<Vehicle[]>('stock'),
+    enabled: !isAdminRoute,
+    staleTime: 30000,
+    refetchOnWindowFocus: true,
+  });
+  const info = site.data ?? { settings: publicSettings(), sponsors: [], adSlots: [], guides: [] };
+  const { settings } = info;
+  const restore = useRef<number | null>(null);
+  const go = useCallback((to: string) => {
+    const target = new URL(to, location.origin);
+    if (target.origin !== location.origin) return;
+    history.replaceState({ ...history.state, y: scrollY }, '');
+    history.pushState({ from: location.pathname + location.search }, '', target);
+    restore.current = 0;
+    setUrl(target);
+    setMenu(false);
   }, []);
-
+  const replace = (p: URLSearchParams) => {
+    const dest = new URL(location.href);
+    dest.search = p.toString();
+    history.replaceState(history.state, '', dest);
+    setUrl(dest);
+  };
   useEffect(() => {
-    const handlePopState = () => {
-      setCurrentPath(normalizePath(window.location.pathname));
+    history.scrollRestoration = 'manual';
+    function back() {
+      restore.current = history.state?.y || 0;
+      setUrl(new URL(location.href));
+      setMenu(false);
+    }
+    function click(e: MouseEvent) {
+      const link = (e.target as Element)?.closest?.('a');
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute('download') ||
+        link.origin !== location.origin ||
+        link.hash ||
+        e.defaultPrevented ||
+        e.button ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.altKey
+      )
+        return;
+      e.preventDefault();
+      go(link.href);
+    }
+    addEventListener('popstate', back);
+    document.addEventListener('click', click);
+    return () => {
+      removeEventListener('popstate', back);
+      document.removeEventListener('click', click);
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  const isAdminRoute = currentPath === '/admin' || currentPath.startsWith('/admin/');
-
-  // Cached public configuration queries (5 min staleTime minimises Firestore reads under load)
-  const settingsQuery = useQuery({
-    queryKey: ['siteSettings'],
-    queryFn: fetchSiteSettings,
-    staleTime: 5 * 60 * 1000,
-    enabled: !isAdminRoute,
-  });
-
-  const adSlotsQuery = useQuery({
-    queryKey: ['adSlots'],
-    queryFn: fetchAdSlots,
-    staleTime: 5 * 60 * 1000,
-    enabled: !isAdminRoute,
-  });
-
-  const sponsorsQuery = useQuery({
-    queryKey: ['sponsors', 'active'],
-    queryFn: fetchActiveSponsors,
-    staleTime: 5 * 60 * 1000,
-    enabled: !isAdminRoute,
-  });
-
-  const settings = settingsQuery.data ?? DEFAULT_SITE_SETTINGS;
-  const adSlots = adSlotsQuery.data ?? [];
-  const sponsors = sponsorsQuery.data ?? [];
-
+  }, [go]);
+  useLayoutEffect(() => {
+    if (restore.current === null) return;
+    const y = restore.current;
+    restore.current = null;
+    window.scrollTo(0, y);
+    if (!y) document.querySelector('main')?.focus({ preventScroll: true });
+    else if (scrollY < y) {
+      const root = document.getElementById('root')!;
+      const o = new ResizeObserver(() => {
+        scrollTo(0, y);
+        if (scrollY >= y) o.disconnect();
+      });
+      o.observe(root);
+      const id = setTimeout(() => o.disconnect(), 1700);
+      return () => {
+        o.disconnect();
+        clearTimeout(id);
+      };
+    }
+  }, [url]);
+  useLayoutEffect(() => {
+    const labels: Record<string, string> = {
+      '/': 'Vehicle auctions',
+      '/sold': 'Sold results',
+      '/calendar': 'Auction calendar',
+      '/watchlist': 'Watchlist',
+      '/compare': 'Compare vehicles',
+      '/contact': 'Contact',
+      '/terms': 'Terms',
+      '/privacy': 'Privacy',
+      '/guides': 'Buying guide',
+    };
+    if (!path.startsWith('/vehicles/'))
+      title(
+        (labels[path] || (isAdminRoute ? 'Dealer admin' : 'Buying guide')) +
+          ' | ' +
+          settings.companyName,
+      );
+  }, [path, settings.companyName]);
   // UK GDPR / PECR Consent-Gated Third-Party Script Loading (GA4 & AdSense)
   useEffect(() => {
     if (isAdminRoute) return;
@@ -134,7 +203,7 @@ export default function App() {
       }
     }
 
-    if (cookiePrefs.advertising && settings.adsenseClientId.trim()) {
+    if (!path.startsWith('/vehicles/') && cookiePrefs.advertising && settings.adsenseClientId.trim()) {
       const clientId = settings.adsenseClientId.trim();
       const existing = document.querySelector(`script[data-laa-adsense="${clientId}"]`);
       if (!existing && /^ca-pub-[0-9]+$/i.test(clientId)) {
@@ -148,6 +217,7 @@ export default function App() {
     }
   }, [
     isAdminRoute,
+    path,
     cookiePrefs.analytics,
     cookiePrefs.advertising,
     settings.gaMeasurementId,
@@ -190,120 +260,66 @@ export default function App() {
     }
   };
 
-  const vehicleDetailMatch = currentPath.match(/^\/vehicles\/([^/]+)$/);
-  const vehicleId = vehicleDetailMatch ? decodeURIComponent(vehicleDetailMatch[1]) : null;
-  const guideDetailMatch = currentPath.match(/^\/guides\/([^/]+)$/);
-  const guideSlug = guideDetailMatch ? decodeURIComponent(guideDetailMatch[1]) : null;
-  const isGuidesList = currentPath === '/guides';
-
-  // Unique document title per route (vehicle & individual guide pages refine this further)
-  useEffect(() => {
-    const brand = settings.companyName.startsWith('[')
-      ? 'UK Auction Vehicle Catalogue'
-      : settings.companyName;
-
-    if (isAdminRoute) {
-      document.title = `Dealer Admin — ${brand}`;
-    } else if (currentPath === '/') {
-      document.title = `${brand} — UK Auction Vehicle Stock`;
-    } else if (currentPath === '/sold') {
-      document.title = `Sold Results Archive — ${brand}`;
-    } else if (isGuidesList) {
-      document.title = `UK Buyer’s Guides — ${brand}`;
-    } else if (guideSlug) {
-      document.title = `Buyer’s Guide — ${brand}`;
-    } else if (vehicleId) {
-      document.title = `Vehicle Details — ${brand}`;
-    } else if (currentPath === '/privacy') {
-      document.title = `Privacy Policy — ${brand}`;
-    } else if (currentPath === '/terms') {
-      document.title = `Terms & Conditions — ${brand}`;
-    } else if (currentPath === '/contact') {
-      document.title = `Contact Us — ${brand}`;
-    } else {
-      document.title = `Page Not Found (404) — ${brand}`;
-    }
-  }, [currentPath, isAdminRoute, isGuidesList, guideSlug, vehicleId, settings.companyName]);
-
-  if (isAdminRoute) {
+  if (isAdminRoute)
     return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] text-sm text-[#4B5563]">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F3D2E]" />
-            <span>Loading Dealer Admin...</span>
-          </div>
-        }
-      >
-        <AdminPortal currentPath={currentPath} onNavigate={navigate} />
+      <Suspense fallback={<Loading />}>
+        <Admin currentPath={path} onNavigate={go} />
       </Suspense>
     );
-  }
-
+  const id = path.match(/^\/vehicles\/([a-zA-Z0-9_-]+)$/)?.[1];
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#111827]">
-      <Header currentPath={currentPath} settings={settings} onNavigate={navigate} />
-
-      <main className="flex-1">
-        {vehicleId ? (
-          <VehicleDetailPage
-            vehicleId={vehicleId}
-            settings={settings}
-            onBack={() => navigate('/')}
-          />
-        ) : currentPath === '/' ? (
-          <CataloguePage
-            settings={settings}
-            adSlots={adSlots}
-            sponsors={sponsors}
-            cookiePrefs={cookiePrefs}
-            onSelectVehicle={(id) => navigate(`/vehicles/${id}`)}
-            onNavigate={navigate}
-            onOpenCookieSettings={() => setCookieModalOpen(true)}
-          />
-        ) : currentPath === '/sold' ? (
-          <SoldArchivePage onSelectVehicle={(id) => navigate(`/vehicles/${id}`)} />
-        ) : isGuidesList || guideSlug ? (
-          <GuidesPage
-            guideSlug={guideSlug}
-            settings={settings}
-            adSlots={adSlots}
-            sponsors={sponsors}
-            cookiePrefs={cookiePrefs}
-            onNavigate={navigate}
-            onOpenCookieSettings={() => setCookieModalOpen(true)}
-          />
-        ) : currentPath === '/privacy' ? (
-          <PrivacyPolicyPage
-            settings={settings}
-            onNavigate={navigate}
-            onOpenCookiePreferences={() => setCookieModalOpen(true)}
-          />
-        ) : currentPath === '/terms' ? (
-          <TermsPage settings={settings} onNavigate={navigate} />
-        ) : currentPath === '/contact' ? (
-          <ContactPage settings={settings} onNavigate={navigate} />
-        ) : (
-          <NotFoundPage onNavigate={navigate} />
+    <Store.Provider
+      value={{
+        ...info,
+        ...ids,
+        stock: stock.data || [],
+        path,
+        params: url.searchParams,
+        go,
+        replace,
+        toggle,
+        openCookies: () => setCookieModalOpen(true),
+        cookiePrefs,
+        pending: stock.isPending,
+        failed: stock.isError,
+        siteError: site.isError,
+        sitePending: site.isPending,
+        retry: () => {
+          void stock.refetch();
+          void site.refetch();
+        },
+      }}
+    >
+      <div className="market">
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
+        <Header menu={menu} setMenu={setMenu} />
+        <main id="main" tabIndex={-1}>
+          <Suspense fallback={<Loading />}>
+            {id ? (
+              <Detail key={id} id={id} />
+            ) : ['/', '/sold', '/watchlist'].includes(path) ? (
+              <CataloguePage key={path} />
+            ) : (
+              <Other key={path} />
+            )}
+          </Suspense>
+        </main>
+        <Footer />
+        {toast && (
+          <div role="status" className="notify">
+            {toast}
+          </div>
         )}
-      </main>
-
-      <Footer
-        settings={settings}
-        onNavigate={navigate}
-        onOpenCookiePreferences={() => setCookieModalOpen(true)}
-      />
-
-      <CookieConsentBar
-        visible={cookiePrefs.decidedAt === null}
-        preferencesOpen={cookieModalOpen}
-        initialPreferences={cookiePrefs}
-        onAcceptAll={() => persistCookiePrefs({ analytics: true, advertising: true })}
-        onRejectNonEssential={() => persistCookiePrefs({ analytics: false, advertising: false })}
-        onSavePreferences={(prefs) => persistCookiePrefs(prefs)}
-        onOpenPreferences={() => setCookieModalOpen(true)}
-        onClosePreferences={() => setCookieModalOpen(false)}
-      />
-    </div>
+        <Consent
+          prefs={cookiePrefs}
+          open={cookieModalOpen}
+          close={() => setCookieModalOpen(false)}
+          show={() => setCookieModalOpen(true)}
+          save={(analytics, advertising) => persistCookiePrefs({ analytics, advertising })}
+        />
+      </div>
+    </Store.Provider>
   );
 }

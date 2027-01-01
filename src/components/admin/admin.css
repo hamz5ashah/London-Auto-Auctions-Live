@@ -1,0 +1,303 @@
+.office {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f5f7f6;
+  color: var(--ink);
+}
+.rail {
+  background: #0b332b;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 16px;
+  gap: 14px;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  overflow: auto;
+}
+.rail .wordmark {
+  color: white;
+  font-size: 16px;
+  margin: 0 6px 32px;
+}
+.rail p {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #b4cfc3;
+  margin: 0 14px;
+}
+.rail button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  width: 100%;
+  font: 550 14px 'DM Sans';
+  color: #e3ede8;
+  border-radius: 7px;
+  margin-bottom: 5px;
+}
+.rail button:hover,
+.rail button[aria-current='page'] {
+  background: #255145;
+  color: #fff;
+}
+.rail button[aria-current='page'] svg {
+  color: var(--gold);
+}
+.railbase {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff26;
+}
+.desk {
+  width: 100%;
+  max-width: 1540px;
+  padding: 35px clamp(18px, 3vw, 55px);
+}
+.desktitle,
+.metrics {
+  margin-bottom: 27px;
+}
+.desktitle h1 {
+  font: 800 30px Manrope;
+  letter-spacing: -1px;
+}
+.desktitle span,
+.metrics span {
+  font-size: 14px;
+  color: var(--soft);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.metrics > div {
+  display: grid;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  gap: 6px;
+}
+.metrics > div:first-child {
+  background: var(--pine);
+  color: white;
+  border-color: var(--pine);
+}
+.metrics > div:first-child span {
+  color: #ecf4ef;
+}
+.metrics strong {
+  font: 760 30px Manrope;
+  letter-spacing: -1px;
+}
+.desk h2,
+.desk h3 {
+  font: 770 19px Manrope;
+  letter-spacing: -0.5px;
+}
+.desk table {
+  font-size: 13px;
+}
+.desk thead th {
+  background: #e9efec;
+  letter-spacing: 0.04em;
+  color: #486056;
+}
+.desk tbody td {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.desk tbody tr:hover {
+  background: #f5faf8;
+}
+.desk table td:first-child {
+  min-width: 235px;
+}
+.desk table td:nth-child(2) {
+  min-width: 174px;
+}
+.desk table td button {
+  min-width: 29px;
+  min-height: 29px;
+  justify-content: center;
+}
+.desk table td button svg {
+  width: 15px;
+  height: 15px;
+}
+.settings,
+.schedule {
+  display: grid;
+  gap: 17px;
+}
+.schedule {
+  background: #eef5f1;
+  padding: 16px;
+  font-size: 14px;
+  border-radius: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.schedule label,
+.settings label {
+  font-weight: 620;
+  font-size: 14px;
+  display: block;
+}
+.schedule input,
+.settings input,
+.settings textarea {
+  border-radius: 6px;
+  padding: 10px;
+  border: 1px solid #becdc5;
+  display: block;
+  margin-top: 6px;
+  min-width: 0;
+  width: 100%;
+  font: 450 15px 'DM Sans';
+  background: white;
+}
+.schedule .flexrow input {
+  width: auto;
+  flex: 1;
+}
+.schedule button {
+  width: fit-content;
+}
+.spanall {
+  grid-column: 1/-1;
+}
+.settings .dock {
+  padding: 14px 20px;
+  border-radius: 8px;
+}
+@media (max-width: 1040px) {
+  .office {
+    display: block;
+  }
+  .rail {
+    height: auto;
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 14px 20px;
+  }
+  .rail .wordmark {
+    margin: 0;
+  }
+  .rail p {
+    display: none;
+  }
+  .rail nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rail button {
+    width: auto;
+    font-size: 13px;
+    gap: 6px;
+    padding: 8px;
+    margin: 0;
+  }
+  .railbase {
+    display: flex;
+    margin: auto 0;
+    border: 0;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  .desk {
+    padding: 20px;
+  }
+}
+@media (max-width: 660px) {
+  .rail {
+    display: flex;
+    padding: 14px;
+    gap: 8px;
+  }
+  .rail nav {
+    order: 3;
+  }
+  .railbase {
+    position: absolute;
+    right: 6px;
+    top: 9px;
+  }
+  .railbase button {
+    font-size: 0;
+    gap: 0;
+  }
+  .desk {
+    padding: 14px;
+  }
+  .desktitle {
+    gap: 4px;
+  }
+  .metrics,
+  .desktitle {
+    margin-bottom: 15px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .metrics > div {
+    padding: 11px 14px;
+  }
+  .metrics strong {
+    font-size: 22px;
+  }
+  .metrics span {
+    font-size: 13px;
+  }
+  .settings .filterfields {
+    grid-template-columns: 1fr;
+  }
+  .desk .paper {
+    padding: 16px;
+  }
+  .desk h1 {
+    font-size: 25px;
+  }
+  .schedule .flexrow input {
+    max-width: 100%;
+  }
+}
+.sign-in {
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding: 44px 8%;
+  background:
+    linear-gradient(90deg, #03251ff2, transparent),
+    url(/masthead.webp) 61% center/cover;
+}
+.login-panel > a,
+.login-panel > button {
+  color: white;
+}
+.login-panel h1 {
+  font: 800 23px Manrope;
+  letter-spacing: -0.05em;
+}
+.login-panel form input,
+.login-panel form button,
+.login-panel form label {
+  font-size: 14px;
+}
+.login-panel form input {
+  padding-block: 12px;
+}
+@media (max-width: 650px) {
+  .sign-in {
+    padding: 24px 15px;
+  }
+}

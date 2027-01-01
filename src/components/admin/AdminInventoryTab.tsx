@@ -1,15 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import { compact, dateLabel } from '../../utils/catalogue';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Pencil,
-  Plus,
-  Search,
-  Star,
-  Trash2,
-} from 'lucide-react';
+import { Eye, EyeOff, Loader2, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   deleteVehicleWithMedia,
@@ -39,26 +31,33 @@ export const AdminInventoryTab: React.FC = () => {
 
   const vehicles = useMemo(
     () => inventoryQuery.data?.pages.flatMap((p) => p.items) ?? [],
-    [inventoryQuery.data]
+    [inventoryQuery.data],
   );
 
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = inventoryQuery;
+  useEffect(() => {
+    if (search.trim() && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+  }, [search, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, vehicles.length]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return vehicles;
-    return vehicles.filter((v) =>
-      `${v.vrm} ${v.make} ${v.model} ${v.lotNumber} ${v.status}`.toLowerCase().includes(q)
+    return vehicles.filter(
+      (v) =>
+        compact(v.vrm).includes(compact(q)) ||
+        `${v.vrm} ${v.make} ${v.model} ${v.lotNumber} ${v.status}`.toLowerCase().includes(q),
     );
   }, [vehicles, search]);
 
   const invalidateAllVehicleQueries = async () => {
     await queryClient.invalidateQueries({ queryKey: ['admin', 'vehicles'] });
-    await queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+    for (const k of [['vehicles'], ['stock'], ['lot'], ['admin', 'dashboard']])
+      await queryClient.invalidateQueries({ queryKey: k });
     await queryClient.invalidateQueries({ queryKey: ['admin', 'vehicleCount'] });
   };
 
   const handleQuickPatch = async (
     vehicleId: string,
-    patch: Partial<Pick<Vehicle, 'status' | 'featured' | 'published'>>
+    patch: Partial<Pick<Vehicle, 'status' | 'featured' | 'published'>>,
   ) => {
     setBusyId(vehicleId);
     try {
@@ -84,13 +83,8 @@ export const AdminInventoryTab: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#111827]">
-            Vehicle Inventory ({vehicles.length})
-          </h2>
-          <p className="text-xs text-[#6B7280]">
-            Add UK stock, upload WebP galleries &amp; Auction Sheets, and toggle live status in one
-            click.
-          </p>
+          <h2 className="font-display font-bold">Inventory list</h2>
+          <p className="text-sm text-slate-600">Manage prices, availability and catalogue visibility.</p>
         </div>
 
         <button
@@ -107,9 +101,10 @@ export const AdminInventoryTab: React.FC = () => {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
         <input
           type="search"
+          aria-label="Filter inventory"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter by VRM, make, model, lot..."
+          placeholder="Search by registration, make, model or lot"
           className="w-full rounded-md border border-[#D1D5DB] bg-white py-2 pl-9 pr-3 text-sm text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
         />
       </div>
@@ -121,11 +116,20 @@ export const AdminInventoryTab: React.FC = () => {
         </div>
       )}
 
-      {!inventoryQuery.isLoading && filtered.length === 0 && (
+      {inventoryQuery.isError && (
+        <button className="btn" onClick={() => inventoryQuery.refetch()}>
+          Retry loading inventory
+        </button>
+      )}
+      {!inventoryQuery.isLoading && !inventoryQuery.isError && filtered.length === 0 && (
         <div className="rounded-lg border border-[#E5E7EB] bg-white p-10 text-center">
-          <p className="text-sm font-semibold text-[#111827]">No vehicles in inventory yet.</p>
+          <p className="text-sm font-semibold text-[#111827]">
+            {vehicles.length ? 'No matching vehicles' : 'No vehicles in inventory yet.'}
+          </p>
           <p className="mt-1 text-xs text-[#6B7280]">
-            Click “Add Vehicle” above or visit Site Settings to load sample listings for testing.
+            {vehicles.length
+              ? 'Try a different search.'
+              : 'Use Add Vehicle to create your first listing.'}
           </p>
         </div>
       )}
@@ -163,11 +167,12 @@ export const AdminInventoryTab: React.FC = () => {
                           <p className="font-semibold text-[#111827]">
                             {v.year} {v.make} {v.model}
                           </p>
+                          {v.auctionAt && v.status !== 'Sold' && (
+                            <span className="text-slate-600">{dateLabel(v.auctionAt)}</span>
+                          )}
                           <div className="mt-1 flex items-center gap-2">
                             <VrmPlate vrm={v.vrm} size="sm" />
-                            <span className="font-mono text-[11px] text-[#6B7280]">
-                              {v.lotNumber}
-                            </span>
+                            <span className="font-mono text-[11px] text-[#6B7280]">{v.lotNumber}</span>
                           </div>
                         </div>
                       </div>
@@ -183,9 +188,7 @@ export const AdminInventoryTab: React.FC = () => {
                     </td>
 
                     <td className="px-4 py-3">
-                      <p className="font-bold tabular-nums text-[#111827]">
-                        {formatGBP(v.priceGbp)}
-                      </p>
+                      <p className="font-bold tabular-nums text-[#111827]">{formatGBP(v.priceGbp)}</p>
                       <p className="text-[11px] text-[#6B7280]">{v.pricingBasis}</p>
                     </td>
 
@@ -213,9 +216,7 @@ export const AdminInventoryTab: React.FC = () => {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            void handleQuickPatch(v.id, { featured: !v.featured })
-                          }
+                          onClick={() => void handleQuickPatch(v.id, { featured: !v.featured })}
                           title="Toggle Featured"
                           className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${
                             v.featured
@@ -230,9 +231,7 @@ export const AdminInventoryTab: React.FC = () => {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            void handleQuickPatch(v.id, { published: !v.published })
-                          }
+                          onClick={() => void handleQuickPatch(v.id, { published: !v.published })}
                           title="Toggle Published"
                           className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${
                             v.published
@@ -240,11 +239,7 @@ export const AdminInventoryTab: React.FC = () => {
                               : 'border-[#D1D5DB] bg-[#F7F8FA] text-[#4B5563]'
                           }`}
                         >
-                          {v.published ? (
-                            <Eye className="h-3 w-3" />
-                          ) : (
-                            <EyeOff className="h-3 w-3" />
-                          )}
+                          {v.published ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
                           <span>{v.published ? 'Live' : 'Draft'}</span>
                         </button>
                       </div>
@@ -281,6 +276,7 @@ export const AdminInventoryTab: React.FC = () => {
                           </button>
                           <button
                             type="button"
+                            aria-label={'Delete ' + v.vrm}
                             onClick={() => setConfirmDeleteId(v.id)}
                             className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-white px-2 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]"
                           >

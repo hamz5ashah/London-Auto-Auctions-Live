@@ -16,17 +16,11 @@ import {
   Timestamp,
   updateDoc,
   where,
-  writeBatch,
   type DocumentData,
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions, handleFirestoreError, OperationType, storage } from '../firebase';
 import type {
@@ -53,33 +47,11 @@ import {
   processBannerOrCoverImage,
   processVehiclePhoto,
 } from '../utils/imagePipeline';
-import {
-  SEED_AD_SLOTS,
-  SEED_GUIDES,
-  SEED_SITE_SETTINGS,
-  SEED_SPONSORS,
-  SEED_VEHICLES,
-} from '../data/seedUkInventory';
-
 export const VEHICLES_PAGE_SIZE = 12;
 export const ENQUIRIES_PAGE_SIZE = 20;
 
-export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  companyName: '[Company Name]',
-  tagline: 'UK Motor Auction Stock Catalogue',
-  phone: '[UK Telephone]',
-  email: '[enquiries@example.co.uk]',
-  addressEnfield: '[Site 1 Address & Postcode]',
-  addressHeathrow: '[Site 2 Address & Postcode]',
-  addressDartford: '[Site 3 Address & Postcode]',
-  openingHours: '[Opening Hours — e.g. Mon–Fri 08:30–18:00]',
-  defaultBuyersPremiumNote:
-    'Buyer’s Premium and administration fees apply. Check each vehicle’s fee estimator for details.',
-  adsenseClientId: '',
-  gaMeasurementId: '',
-  updatedAtMs: 0,
-};
-
+import { publicSettings, londonNow } from '../../functions/src/market';
+export const DEFAULT_SITE_SETTINGS: SiteSettings = publicSettings();
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -118,6 +90,9 @@ function mapVehicleDoc(id: string, data: DocumentData): Vehicle {
     featured: Boolean(data.featured),
     published: Boolean(data.published),
     isSample: Boolean(data.isSample),
+    auctionAt: data.auctionAt || '',
+    soldOn: data.soldOn || '',
+    viewingSlots: data.viewingSlots || [],
     coverUrl: String(data.coverUrl ?? ''),
     coverThumbUrl: String(data.coverThumbUrl ?? ''),
     images: Array.isArray(data.images) ? (data.images as VehicleImage[]) : [],
@@ -181,6 +156,8 @@ function mapEnquiryDoc(id: string, data: DocumentData): Enquiry {
     vehicleId: String(data.vehicleId ?? 'general'),
     vehicleTitle: String(data.vehicleTitle ?? 'General Enquiry'),
     vrm: String(data.vrm ?? 'GENERAL'),
+    appointment: data.appointment || '',
+    delivery: data.delivery || '',
     fullName: String(data.fullName ?? ''),
     email: String(data.email ?? ''),
     phone: String(data.phone ?? ''),
@@ -224,7 +201,7 @@ export interface FetchVehiclesPageOptions {
 }
 
 export async function fetchPublishedVehiclesPage(
-  options: FetchVehiclesPageOptions = {}
+  options: FetchVehiclesPageOptions = {},
 ): Promise<VehiclesPageResult> {
   const pageSize = options.pageSize ?? VEHICLES_PAGE_SIZE;
   try {
@@ -258,7 +235,7 @@ export async function fetchPublishedVehiclesPage(
 
     return {
       items,
-      nextCursor: hasMore ? pageDocs[pageDocs.length - 1] ?? null : null,
+      nextCursor: hasMore ? (pageDocs[pageDocs.length - 1] ?? null) : null,
       hasMore,
     };
   } catch (error) {
@@ -283,8 +260,8 @@ export async function fetchPublishedGuides(): Promise<Guide[]> {
         collection(db, 'guides'),
         where('published', '==', true),
         orderBy('createdAt', 'desc'),
-        limit(24)
-      )
+        limit(24),
+      ),
     );
     return snap.docs.map((d) => mapGuideDoc(d.id, d.data()));
   } catch (error) {
@@ -299,8 +276,8 @@ export async function fetchActiveSponsors(): Promise<Sponsor[]> {
         collection(db, 'sponsors'),
         where('active', '==', true),
         orderBy('createdAt', 'desc'),
-        limit(12)
-      )
+        limit(12),
+      ),
     );
     return snap.docs.map((d) => mapSponsorDoc(d.id, d.data()));
   } catch (error) {
@@ -311,7 +288,7 @@ export async function fetchActiveSponsors(): Promise<Sponsor[]> {
 export async function fetchAdSlots(): Promise<AdSlot[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'ad_slots'), where('visibility', '==', 'public'), limit(10))
+      query(collection(db, 'ad_slots'), where('visibility', '==', 'public'), limit(10)),
     );
     return snap.docs.map((d) => mapAdSlotDoc(d.id, d.data()));
   } catch (error) {
@@ -324,28 +301,14 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
     const snap = await getDoc(doc(db, 'site_settings', 'general'));
     if (!snap.exists()) return DEFAULT_SITE_SETTINGS;
     const data = snap.data();
-    return {
-      companyName: String(data.companyName ?? DEFAULT_SITE_SETTINGS.companyName),
-      tagline: String(data.tagline ?? DEFAULT_SITE_SETTINGS.tagline),
-      phone: String(data.phone ?? DEFAULT_SITE_SETTINGS.phone),
-      email: String(data.email ?? DEFAULT_SITE_SETTINGS.email),
-      addressEnfield: String(data.addressEnfield ?? DEFAULT_SITE_SETTINGS.addressEnfield),
-      addressHeathrow: String(data.addressHeathrow ?? DEFAULT_SITE_SETTINGS.addressHeathrow),
-      addressDartford: String(data.addressDartford ?? DEFAULT_SITE_SETTINGS.addressDartford),
-      openingHours: String(data.openingHours ?? DEFAULT_SITE_SETTINGS.openingHours),
-      defaultBuyersPremiumNote: String(
-        data.defaultBuyersPremiumNote ?? DEFAULT_SITE_SETTINGS.defaultBuyersPremiumNote
-      ),
-      adsenseClientId: String(data.adsenseClientId ?? ''),
-      gaMeasurementId: String(data.gaMeasurementId ?? ''),
-      updatedAtMs: toMillis(data.updatedAt),
-    };
+    return { ...publicSettings(data), updatedAtMs: toMillis(data.updatedAt) };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, 'site_settings/general');
   }
 }
 
 export async function submitVehicleEnquiry(payload: {
+  appointment?: string;
   vehicleId: string;
   vehicleTitle: string;
   vrm: string;
@@ -356,10 +319,9 @@ export async function submitVehicleEnquiry(payload: {
   website?: string;
 }): Promise<string> {
   try {
-    const callSubmit = httpsCallable<typeof payload, { enquiryId: string }>(
-      functions,
-      'submitEnquiry'
-    );
+    const callSubmit = httpsCallable<typeof payload, { enquiryId: string }>(functions, 'submitEnquiry', {
+      limitedUseAppCheckTokens: true,
+    });
     const result = await callSubmit({
       vehicleId: payload.vehicleId.trim() || 'general',
       vehicleTitle: payload.vehicleTitle.trim().slice(0, 140),
@@ -368,6 +330,7 @@ export async function submitVehicleEnquiry(payload: {
       email: payload.email.trim().slice(0, 160),
       phone: payload.phone.trim().slice(0, 32),
       message: payload.message.trim().slice(0, 1200),
+      appointment: payload.appointment || '',
       website: payload.website ?? '',
     });
     return result.data.enquiryId;
@@ -383,10 +346,7 @@ function makeMediaId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export async function uploadVehiclePhotoToStorage(
-  vehicleId: string,
-  file: File
-): Promise<VehicleImage> {
+export async function uploadVehiclePhotoToStorage(vehicleId: string, file: File): Promise<VehicleImage> {
   const { full, thumb } = await processVehiclePhoto(file);
   const mediaId = makeMediaId();
   const storagePath = `vehicles/${vehicleId}/gallery/${mediaId}.${full.extension}`;
@@ -422,7 +382,7 @@ export async function uploadVehiclePhotoToStorage(
 
 export async function uploadAuctionSheetToStorage(
   vehicleId: string,
-  file: File
+  file: File,
 ): Promise<VehicleAuctionSheet> {
   const { full, thumb } = await processAuctionSheet(file);
   const mediaId = makeMediaId();
@@ -457,8 +417,8 @@ export async function uploadAuctionSheetToStorage(
 }
 
 export async function uploadMediaImageToStorage(
-  folder: 'guides' | 'sponsors',
-  file: File
+  folder: 'guides' | 'sponsors' | 'branding',
+  file: File,
 ): Promise<{ url: string; storagePath: string }> {
   const processed = await processBannerOrCoverImage(file);
   const mediaId = makeMediaId();
@@ -491,7 +451,7 @@ export async function deleteStorageObjectSafe(storagePath?: string | null): Prom
 // ---------------------------------------------------------------------------
 export async function fetchAdminVehiclesPage(
   cursor?: QueryDocumentSnapshot<DocumentData> | null,
-  pageSize = 24
+  pageSize = 24,
 ): Promise<VehiclesPageResult> {
   try {
     const constraints: QueryConstraint[] = [orderBy('createdAt', 'desc')];
@@ -503,7 +463,7 @@ export async function fetchAdminVehiclesPage(
     const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
     return {
       items: pageDocs.map((d) => mapVehicleDoc(d.id, d.data())),
-      nextCursor: hasMore ? pageDocs[pageDocs.length - 1] ?? null : null,
+      nextCursor: hasMore ? (pageDocs[pageDocs.length - 1] ?? null) : null,
       hasMore,
     };
   } catch (error) {
@@ -527,10 +487,11 @@ export function createNewVehicleId(): string {
 export async function saveVehicle(
   vehicleId: string,
   input: VehicleInput,
-  isNew: boolean
+  isNew: boolean,
 ): Promise<void> {
   const normalized: VehicleInput = {
     ...input,
+    soldOn: input.status === 'Sold' ? input.soldOn || londonNow().slice(0, 10) : '',
     vrm: input.vrm.trim().toUpperCase(),
     year: Math.round(input.year),
     mileage: Math.max(0, Math.round(input.mileage)),
@@ -558,18 +519,19 @@ export async function saveVehicle(
     handleFirestoreError(
       error,
       isNew ? OperationType.CREATE : OperationType.UPDATE,
-      `vehicles/${vehicleId}`
+      `vehicles/${vehicleId}`,
     );
   }
 }
 
 export async function updateVehicleQuickFlags(
   vehicleId: string,
-  patch: Partial<Pick<Vehicle, 'status' | 'featured' | 'published'>>
+  patch: Partial<Pick<Vehicle, 'status' | 'featured' | 'published'>>,
 ): Promise<void> {
   try {
     await updateDoc(doc(db, 'vehicles', vehicleId), {
       ...patch,
+      ...(patch.status ? { soldOn: patch.status === 'Sold' ? londonNow().slice(0, 10) : '' } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -602,19 +564,14 @@ export async function deleteVehicleWithMedia(vehicle: Vehicle): Promise<void> {
 // Guides Admin
 export async function fetchAllGuidesAdmin(): Promise<Guide[]> {
   try {
-    const snap = await getDocs(
-      query(collection(db, 'guides'), orderBy('createdAt', 'desc'), limit(50))
-    );
+    const snap = await getDocs(query(collection(db, 'guides'), orderBy('createdAt', 'desc'), limit(50)));
     return snap.docs.map((d) => mapGuideDoc(d.id, d.data()));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'guides');
   }
 }
 
-export async function saveGuide(
-  guideId: string | null,
-  input: GuideInput
-): Promise<string> {
+export async function saveGuide(guideId: string | null, input: GuideInput): Promise<string> {
   const cleanSlug = input.slug
     .trim()
     .toLowerCase()
@@ -643,7 +600,7 @@ export async function saveGuide(
     handleFirestoreError(
       error,
       guideId ? OperationType.UPDATE : OperationType.CREATE,
-      guideId ? `guides/${guideId}` : 'guides'
+      guideId ? `guides/${guideId}` : 'guides',
     );
   }
 }
@@ -661,7 +618,7 @@ export async function deleteGuideWithMedia(guide: Guide): Promise<void> {
 export async function fetchAllSponsorsAdmin(): Promise<Sponsor[]> {
   try {
     const snap = await getDocs(
-      query(collection(db, 'sponsors'), orderBy('createdAt', 'desc'), limit(30))
+      query(collection(db, 'sponsors'), orderBy('createdAt', 'desc'), limit(30)),
     );
     return snap.docs.map((d) => mapSponsorDoc(d.id, d.data()));
   } catch (error) {
@@ -669,10 +626,7 @@ export async function fetchAllSponsorsAdmin(): Promise<Sponsor[]> {
   }
 }
 
-export async function saveSponsor(
-  sponsorId: string | null,
-  input: SponsorInput
-): Promise<string> {
+export async function saveSponsor(sponsorId: string | null, input: SponsorInput): Promise<string> {
   try {
     if (!sponsorId) {
       const refDoc = await addDoc(collection(db, 'sponsors'), {
@@ -691,7 +645,7 @@ export async function saveSponsor(
     handleFirestoreError(
       error,
       sponsorId ? OperationType.UPDATE : OperationType.CREATE,
-      sponsorId ? `sponsors/${sponsorId}` : 'sponsors'
+      sponsorId ? `sponsors/${sponsorId}` : 'sponsors',
     );
   }
 }
@@ -741,11 +695,13 @@ export interface EnquiriesPageResult {
   hasMore: boolean;
 }
 
-export async function fetchEnquiriesAdminPage(options: {
-  cursor?: QueryDocumentSnapshot<DocumentData> | null;
-  pageSize?: number;
-  statusFilter?: EnquiryStatus | 'ALL';
-} = {}): Promise<EnquiriesPageResult> {
+export async function fetchEnquiriesAdminPage(
+  options: {
+    cursor?: QueryDocumentSnapshot<DocumentData> | null;
+    pageSize?: number;
+    statusFilter?: EnquiryStatus | 'ALL';
+  } = {},
+): Promise<EnquiriesPageResult> {
   const pageSize = options.pageSize ?? ENQUIRIES_PAGE_SIZE;
   try {
     const constraints: QueryConstraint[] = [];
@@ -763,7 +719,7 @@ export async function fetchEnquiriesAdminPage(options: {
     const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
     return {
       items: pageDocs.map((d) => mapEnquiryDoc(d.id, d.data())),
-      nextCursor: hasMore ? pageDocs[pageDocs.length - 1] ?? null : null,
+      nextCursor: hasMore ? (pageDocs[pageDocs.length - 1] ?? null) : null,
       hasMore,
     };
   } catch (error) {
@@ -771,10 +727,7 @@ export async function fetchEnquiriesAdminPage(options: {
   }
 }
 
-export async function updateEnquiryStatus(
-  enquiryId: string,
-  status: EnquiryStatus
-): Promise<void> {
+export async function updateEnquiryStatus(enquiryId: string, status: EnquiryStatus): Promise<void> {
   try {
     await updateDoc(doc(db, 'enquiries', enquiryId), {
       status,
@@ -812,77 +765,14 @@ export async function saveSiteSettings(input: SiteSettingsInput): Promise<void> 
   }
 }
 
-// ---------------------------------------------------------------------------
-// One-Time Admin-Only "Seed Sample UK Inventory" Action
-// ---------------------------------------------------------------------------
-export async function seedSampleUkInventory(): Promise<{
-  vehiclesCreated: number;
-  guidesCreated: number;
-  sponsorsCreated: number;
-  adSlotsCreated: number;
-}> {
-  const existingCount = await getTotalVehicleCount();
-  if (existingCount > 0) {
-    throw new Error(
-      'Sample UK inventory can only be seeded once when the catalogue is empty.'
-    );
-  }
-
-  try {
-    const batch = writeBatch(db);
-
-    for (const item of SEED_VEHICLES) {
-      const refDoc = doc(db, 'vehicles', item.id);
-      const { id: _id, ...fields } = item;
-      batch.set(refDoc, {
-        ...fields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    for (const guide of SEED_GUIDES) {
-      const refDoc = doc(db, 'guides', guide.id);
-      const { id: _id, ...fields } = guide;
-      batch.set(refDoc, {
-        ...fields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    for (const sponsor of SEED_SPONSORS) {
-      const refDoc = doc(db, 'sponsors', sponsor.id);
-      const { id: _id, ...fields } = sponsor;
-      batch.set(refDoc, {
-        ...fields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    for (const slot of SEED_AD_SLOTS) {
-      const refDoc = doc(db, 'ad_slots', slot.slotId);
-      batch.set(refDoc, {
-        ...slot,
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    batch.set(doc(db, 'site_settings', 'general'), {
-      ...SEED_SITE_SETTINGS,
-      updatedAt: serverTimestamp(),
-    });
-
-    await batch.commit();
-
-    return {
-      vehiclesCreated: SEED_VEHICLES.length,
-      guidesCreated: SEED_GUIDES.length,
-      sponsorsCreated: SEED_SPONSORS.length,
-      adSlotsCreated: SEED_AD_SLOTS.length,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'seedSampleUkInventory');
-  }
+export async function dashboard() {
+  const cars = collection(db, 'vehicles');
+  return Promise.all(
+    [
+      cars,
+      query(cars, where('status', '==', 'Available')),
+      query(cars, where('status', '==', 'Upcoming')),
+      query(collection(db, 'enquiries'), where('status', '==', 'New')),
+    ].map(async (q) => (await getCountFromServer(q)).data().count),
+  );
 }

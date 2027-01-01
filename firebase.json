@@ -11,13 +11,17 @@
     {
       "source": "functions",
       "codebase": "default",
-      "runtime": "nodejs20",
+      "runtime": "nodejs22",
       "ignore": [
         "node_modules",
         ".git",
         "firebase-debug.log",
         "firebase-debug.*.log",
         "*.local"
+      ],
+      "predeploy": [
+        "npm run build",
+        "npm --prefix functions run build"
       ]
     }
   ],
@@ -26,9 +30,31 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "sample-images/**"
     ],
     "rewrites": [
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "catalogue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/vehicles/**",
+        "function": {
+          "functionId": "catalogue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/sitemap.xml",
+        "function": {
+          "functionId": "catalogue",
+          "region": "europe-west2"
+        }
+      },
       {
         "source": "**",
         "destination": "/index.html"

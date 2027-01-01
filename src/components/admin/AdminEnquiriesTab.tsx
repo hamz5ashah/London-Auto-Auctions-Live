@@ -1,3 +1,4 @@
+import { dateLabel } from '../../utils/catalogue';
 import React, { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Mail, Phone, Trash2 } from 'lucide-react';
@@ -30,16 +31,30 @@ export const AdminEnquiriesTab: React.FC = () => {
 
   const enquiries = useMemo(
     () => enquiriesQuery.data?.pages.flatMap((p) => p.items) ?? [],
-    [enquiriesQuery.data]
+    [enquiriesQuery.data],
   );
 
   const handleStatusChange = async (id: string, status: EnquiryStatus) => {
-    await updateEnquiryStatus(id, status);
+    try {
+      await updateEnquiryStatus(id, status);
+    } catch {
+      window.alert('Status could not be changed. Confirm the slot is still assigned to this request.');
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
     await queryClient.invalidateQueries({ queryKey: ['admin', 'enquiries'] });
   };
 
   const handleDelete = async (id: string) => {
-    await deleteEnquiry(id);
+    if (!window.confirm('Delete this enquiry and release any associated slot? This cannot be undone.'))
+      return;
+    try {
+      await deleteEnquiry(id);
+    } catch {
+      window.alert('Unable to delete the enquiry. Please try again.');
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
     await queryClient.invalidateQueries({ queryKey: ['admin', 'enquiries'] });
   };
 
@@ -52,8 +67,8 @@ export const AdminEnquiriesTab: React.FC = () => {
             {enquiriesQuery.hasNextPage ? '+' : ''})
           </h2>
           <p className="text-xs text-[#6B7280]">
-            Enquiries submitted through the site’s contact and vehicle forms. Accessible to
-            authorised administrators only.
+            Enquiries submitted through the site’s contact and vehicle forms. Accessible to authorised
+            administrators only.
           </p>
         </div>
 
@@ -67,6 +82,8 @@ export const AdminEnquiriesTab: React.FC = () => {
           <option value="New">New</option>
           <option value="Replied">Replied</option>
           <option value="Archived">Archived</option>
+          <option value="Confirmed">Confirmed</option>
+          <option value="Declined">Declined</option>
         </select>
       </div>
 
@@ -77,7 +94,12 @@ export const AdminEnquiriesTab: React.FC = () => {
         </div>
       )}
 
-      {!enquiriesQuery.isLoading && enquiries.length === 0 && (
+      {enquiriesQuery.isError && (
+        <button className="btn" onClick={() => enquiriesQuery.refetch()}>
+          Retry loading enquiries
+        </button>
+      )}
+      {!enquiriesQuery.isError && !enquiriesQuery.isLoading && enquiries.length === 0 && (
         <div className="rounded-lg border border-[#E5E7EB] bg-white p-10 text-center">
           <p className="text-sm font-semibold text-[#111827]">No buyer enquiries found.</p>
           <p className="mt-1 text-xs text-[#6B7280]">
@@ -88,10 +110,7 @@ export const AdminEnquiriesTab: React.FC = () => {
 
       <div className="space-y-3">
         {enquiries.map((enq) => (
-          <article
-            key={enq.id}
-            className="space-y-3 rounded-lg border border-[#E5E7EB] bg-white p-5"
-          >
+          <article key={enq.id} className="space-y-3 rounded-lg border border-[#E5E7EB] bg-white p-5">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -131,13 +150,17 @@ export const AdminEnquiriesTab: React.FC = () => {
                 <select
                   aria-label={`Enquiry status for ${enq.fullName}`}
                   value={enq.status}
-                  onChange={(e) =>
-                    void handleStatusChange(enq.id, e.target.value as EnquiryStatus)
-                  }
+                  onChange={(e) => void handleStatusChange(enq.id, e.target.value as EnquiryStatus)}
                   className="rounded border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
                 >
                   <option value="New">New</option>
                   <option value="Replied">Replied</option>
+                  {enq.appointment && (
+                    <>
+                      <option value="Confirmed">Confirmed</option>
+                      <option value="Declined">Decline &amp; release slot</option>
+                    </>
+                  )}
                   <option value="Archived">Archived</option>
                 </select>
                 <button
@@ -151,6 +174,19 @@ export const AdminEnquiriesTab: React.FC = () => {
               </div>
             </div>
 
+            {enq.appointment && (
+              <div className="schedule">
+                <strong>Viewing request · {dateLabel(enq.appointment)} London</strong>
+                <span>
+                  Use the email link to confirm arrangements with the buyer. Declining releases the slot.
+                </span>
+              </div>
+            )}
+            {enq.delivery && (
+              <span className={enq.delivery === 'failed' ? 'warn' : ''}>
+                Staff email · {enq.delivery}
+              </span>
+            )}
             <p className="rounded-md border border-[#F3F4F6] bg-[#F7F8FA] p-3 text-sm leading-relaxed text-[#374151]">
               {enq.message}
             </p>
@@ -167,9 +203,7 @@ export const AdminEnquiriesTab: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-md border border-[#D1D5DB] bg-white px-5 py-2 text-xs font-semibold text-[#111827] hover:border-[#0F3D2E] hover:text-[#0F3D2E] disabled:opacity-60"
           >
             {enquiriesQuery.isFetchingNextPage && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>
-              {enquiriesQuery.isFetchingNextPage ? 'Loading more...' : 'Load More Enquiries'}
-            </span>
+            <span>{enquiriesQuery.isFetchingNextPage ? 'Loading more...' : 'Load More Enquiries'}</span>
           </button>
         </div>
       )}

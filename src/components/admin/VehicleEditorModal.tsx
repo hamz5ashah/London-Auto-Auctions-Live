@@ -1,14 +1,6 @@
+import { validTime, londonNow } from '../../../functions/src/market';
 import React, { useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  FileCheck2,
-  Loader2,
-  Star,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileCheck2, Loader2, Star, Trash2, Upload, X } from 'lucide-react';
 import {
   createNewVehicleId,
   deleteStorageObjectSafe,
@@ -51,12 +43,12 @@ const EMPTY_VEHICLE: VehicleInput = {
   hpiStatus: 'HPI Clear',
   hpiNote: 'Recorded status subject to buyer verification prior to purchase.',
   ulezStatus: 'ULEZ Compliant',
-  motExpiry: 'Oct 2026',
+  motExpiry: '',
   v5cStatus: 'V5C Present',
   keysCount: 2,
-  lotNumber: 'LOT 130',
+  lotNumber: '',
   auctionGrade: 'Grade 2',
-  location: '[Auction Centre Location]',
+  location: '',
   serviceHistory: 'Confirm service record on viewing',
   description: '',
   pricingBasis: 'Guide Price',
@@ -65,24 +57,27 @@ const EMPTY_VEHICLE: VehicleInput = {
   onlineFeeGbp: 95,
   status: 'Available',
   featured: false,
-  published: true,
+  published: false,
+  auctionAt: '',
+  soldOn: '',
+  viewingSlots: [],
   coverUrl: '',
   coverThumbUrl: '',
   images: [],
   auctionSheet: null,
 };
 
-export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
-  vehicle,
-  onClose,
-  onSaved,
-}) => {
+export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({ vehicle, onClose, onSaved }) => {
   const isNew = !vehicle;
   const [vehicleId] = useState<string>(() => vehicle?.id ?? createNewVehicleId());
   const [form, setForm] = useState<VehicleInput>(() =>
     vehicle
       ? {
           vrm: vehicle.vrm,
+          isSample: !!vehicle.isSample,
+          auctionAt: vehicle.auctionAt || '',
+          soldOn: vehicle.soldOn || '',
+          viewingSlots: vehicle.viewingSlots || [],
           make: vehicle.make,
           model: vehicle.model,
           trim: vehicle.trim,
@@ -115,7 +110,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
           images: vehicle.images,
           auctionSheet: vehicle.auctionSheet,
         }
-      : { ...EMPTY_VEHICLE }
+      : { ...EMPTY_VEHICLE },
   );
 
   // Track files uploaded during this editing session vs files queued for deletion on Save
@@ -141,8 +136,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       return { coverUrl: '', coverThumbUrl: '' };
     }
     const chosen =
-      (preferredCoverUrl && nextImages.find((img) => img.url === preferredCoverUrl)) ||
-      nextImages[0];
+      (preferredCoverUrl && nextImages.find((img) => img.url === preferredCoverUrl)) || nextImages[0];
     return { coverUrl: chosen.url, coverThumbUrl: chosen.thumbUrl || chosen.url };
   };
 
@@ -174,8 +168,8 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       setErrorMsg(
         getFriendlyErrorMessage(
           err,
-          'Photo upload failed. Please ensure Firebase Storage is enabled and try again.'
-        )
+          'Photo upload failed. Please ensure Firebase Storage is enabled and try again.',
+        ),
       );
     } finally {
       setUploadingPhotos(false);
@@ -209,7 +203,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       const nextImages = prev.images.filter((i) => i.id !== img.id);
       const cover = syncCoverWithImages(
         nextImages,
-        prev.coverUrl === img.url ? undefined : prev.coverUrl
+        prev.coverUrl === img.url ? undefined : prev.coverUrl,
       );
       return { ...prev, images: nextImages, ...cover };
     });
@@ -239,8 +233,8 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       setErrorMsg(
         getFriendlyErrorMessage(
           err,
-          'Auction sheet upload failed. Please ensure Firebase Storage is enabled and try again.'
-        )
+          'Auction sheet upload failed. Please ensure Firebase Storage is enabled and try again.',
+        ),
       );
     } finally {
       setUploadingSheet(false);
@@ -278,6 +272,22 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (form.auctionAt && !validTime(form.auctionAt)) {
+      setErrorMsg('Use a valid London sale time outside the clock change.');
+      return;
+    }
+    const slots = form.viewingSlots || [];
+    if (
+      slots.some((t) => !validTime(t) || !!(form.auctionAt && t >= form.auctionAt)) ||
+      new Set(slots).size !== slots.length
+    ) {
+      setErrorMsg('Enter distinct London viewing times before the auction.');
+      return;
+    }
+    if (!form.lotNumber.trim()) {
+      setErrorMsg('Enter the lot number.');
+      return;
+    }
     const cleanVrm = form.vrm.trim().toUpperCase();
     if (
       cleanVrm.length < VEHICLE_LIMITS.vrm.min ||
@@ -301,7 +311,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
     }
     if (form.priceGbp < VEHICLE_LIMITS.priceGbp.min || form.priceGbp > VEHICLE_LIMITS.priceGbp.max) {
       setErrorMsg(
-        `Price must be between £${VEHICLE_LIMITS.priceGbp.min.toLocaleString('en-GB')} and £${VEHICLE_LIMITS.priceGbp.max.toLocaleString('en-GB')}.`
+        `Price must be between £${VEHICLE_LIMITS.priceGbp.min.toLocaleString('en-GB')} and £${VEHICLE_LIMITS.priceGbp.max.toLocaleString('en-GB')}.`,
       );
       return;
     }
@@ -319,9 +329,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       if (form.auctionSheet?.storagePath) activePaths.add(form.auctionSheet.storagePath);
       if (form.auctionSheet?.thumbStoragePath) activePaths.add(form.auctionSheet.thumbStoragePath);
 
-      const obsoletePaths = Array.from(pendingDeletePathsRef.current).filter(
-        (p) => !activePaths.has(p)
-      );
+      const obsoletePaths = Array.from(pendingDeletePathsRef.current).filter((p) => !activePaths.has(p));
       if (obsoletePaths.length > 0) {
         await Promise.all(obsoletePaths.map((p) => deleteStorageObjectSafe(p)));
       }
@@ -332,8 +340,8 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
       setErrorMsg(
         getFriendlyErrorMessage(
           err,
-          'Could not save the vehicle listing. Please check all required fields and try again.'
-        )
+          'Could not save the vehicle listing. Please check all required fields and try again.',
+        ),
       );
     } finally {
       setSaving(false);
@@ -354,8 +362,8 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
               {isNew ? 'Add UK Auction Vehicle' : `Edit Vehicle · ${form.vrm}`}
             </h2>
             <p className="text-xs text-[#6B7280]">
-              Images are optimised to WebP and metadata is stripped before upload. Removals apply
-              once you save.
+              Images are optimised to WebP and metadata is stripped before upload. Removals apply once
+              you save.
             </p>
           </div>
           <button
@@ -371,6 +379,63 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-6 overflow-y-auto p-6">
           {/* Core Identity & UK Registration */}
+          <fieldset className="schedule">
+            <legend className="font-bold">Sale and viewing schedule · London time</legend>
+            <label>
+              Auction date and time
+              <input
+                type="datetime-local"
+                value={form.auctionAt || ''}
+                onChange={(e) => setField('auctionAt', e.target.value)}
+              />
+            </label>
+            {form.status === 'Sold' && (
+              <label>
+                Sold on
+                <input
+                  type="date"
+                  max={londonNow().slice(0, 10)}
+                  value={form.soldOn || ''}
+                  onChange={(e) => setField('soldOn', e.target.value)}
+                />
+              </label>
+            )}
+            {(form.viewingSlots || []).map((t, i) => (
+              <div key={i} className="flexrow">
+                <input
+                  aria-label={'Viewing ' + (i + 1)}
+                  type="datetime-local"
+                  value={t}
+                  required
+                  onChange={(e) =>
+                    setField(
+                      'viewingSlots',
+                      (form.viewingSlots || []).map((v, j) => (i === j ? e.target.value : v)),
+                    )
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setField(
+                      'viewingSlots',
+                      (form.viewingSlots || []).filter((_, j) => j !== i),
+                    )
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              disabled={(form.viewingSlots || []).length >= 60}
+              className="btn light"
+              onClick={() => setField('viewingSlots', [...(form.viewingSlots || []), ''])}
+            >
+              Add viewing time
+            </button>
+          </fieldset>
           <fieldset className="space-y-4">
             <legend className="text-xs font-bold uppercase tracking-wider text-[#0F3D2E]">
               1. Vehicle Identity &amp; Auction Lot
@@ -538,9 +603,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#111827]">
-                  Auction Centre *
-                </label>
+                <label className="block text-xs font-semibold text-[#111827]">Auction Centre *</label>
                 <input
                   type="text"
                   required
@@ -623,9 +686,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#111827]">
-                  Service History
-                </label>
+                <label className="block text-xs font-semibold text-[#111827]">Service History</label>
                 <input
                   type="text"
                   maxLength={VEHICLE_LIMITS.serviceHistory.max}
@@ -683,9 +744,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#111827]">
-                  Buyer’s Premium (%)
-                </label>
+                <label className="block text-xs font-semibold text-[#111827]">Buyer’s Premium (%)</label>
                 <input
                   type="number"
                   step="0.5"
@@ -697,9 +756,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#111827]">
-                  Online Fee (£)
-                </label>
+                <label className="block text-xs font-semibold text-[#111827]">Online Fee (£)</label>
                 <input
                   type="number"
                   min={VEHICLE_LIMITS.onlineFeeGbp.min}
@@ -778,9 +835,7 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 void handlePhotoFiles(e.dataTransfer.files);
               }}
               className={`flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition-colors ${
-                dragOver
-                  ? 'border-[#0F3D2E] bg-[#EDF4F1]'
-                  : 'border-[#D1D5DB] bg-[#F7F8FA]'
+                dragOver ? 'border-[#0F3D2E] bg-[#EDF4F1]' : 'border-[#D1D5DB] bg-[#F7F8FA]'
               }`}
             >
               <input
@@ -942,8 +997,8 @@ export const VehicleEditorModal: React.FC<VehicleEditorModalProps> = ({
                 <div className="text-xs text-[#4B5563]">
                   <p className="font-semibold text-[#111827]">Upload Scanned Auction Sheet</p>
                   <p className="mt-0.5">
-                    Re-encoded at up to 2400px high clarity so inspection grades remain legible
-                    while stripping camera metadata and GPS tags.
+                    Re-encoded at up to 2400px high clarity so inspection grades remain legible while
+                    stripping camera metadata and GPS tags.
                   </p>
                 </div>
                 <button

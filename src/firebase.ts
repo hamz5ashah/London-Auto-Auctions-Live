@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -60,22 +60,9 @@ function extractSafeErrorCode(error: unknown): string {
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  path: string | null,
 ): never {
   const code = extractSafeErrorCode(error);
   console.error(`Data operation failed (${operationType}${path ? ` ${path}` : ''}): ${code}`);
   throw new Error(getFriendlyErrorMessage(error));
 }
-
-async function testConnection(): Promise<void> {
-  try {
-    await getDocFromServer(doc(db, 'site_settings', 'general'));
-  } catch (error) {
-    const code = extractSafeErrorCode(error);
-    if (code === 'unavailable') {
-      console.error('Database connection unavailable.');
-    }
-  }
-}
-
-void testConnection();
