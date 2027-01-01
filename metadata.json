@@ -1,0 +1,6 @@
+{
+  "name": "London Auto Auctions Live",
+  "description": "UK auction vehicle catalogue with VRM registration details, HPI and ULEZ information, MOT dates, inspection sheets, buyer guides, and dealer admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Strictly rely on admin_users/{uid} — no hardcoded emails
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid))
+        && firestore.get(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid)).data.active == true
+        && firestore.get(/databases/ai-studio-londonautoauctio-144ac8ec-3c4f-4a22-b294-676e03f801cc/documents/admin_users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isSafeImage(maxBytes) {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= maxBytes
+        && request.resource.contentType.matches('image/(webp|jpeg|png)');
+    }
+
+    // Vehicle gallery photos (max 10 MB WebP/JPEG/PNG)
+    match /vehicles/{vehicleId}/gallery/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isSafeImage(10 * 1024 * 1024);
+      allow delete: if isAdmin();
+    }
+
+    // High-resolution Auction Sheets (max 20 MB WebP/JPEG/PNG)
+    match /vehicles/{vehicleId}/sheets/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isSafeImage(20 * 1024 * 1024);
+      allow delete: if isAdmin();
+    }
+
+    // Buyer guide cover imagery (max 8 MB)
+    match /guides/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isSafeImage(8 * 1024 * 1024);
+      allow delete: if isAdmin();
+    }
+
+    // Sponsor banner assets (max 6 MB)
+    match /sponsors/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isSafeImage(6 * 1024 * 1024);
+      allow delete: if isAdmin();
+    }
+  }
+}

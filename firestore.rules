@@ -1,0 +1,364 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Strictly rely on admin_users/{uid} — no hardcoded emails
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 3. Validation Blueprints (Anti-Update-Gap — no existing()/diff() inside)
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+          'vrm', 'make', 'model', 'trim', 'year', 'mileage', 'colour',
+          'fuelType', 'transmission', 'engineSize', 'hpiStatus', 'hpiNote',
+          'ulezStatus', 'motExpiry', 'v5cStatus', 'keysCount', 'lotNumber',
+          'auctionGrade', 'location', 'serviceHistory', 'description',
+          'pricingBasis', 'priceGbp', 'buyersPremiumRate', 'onlineFeeGbp',
+          'status', 'featured', 'published', 'coverUrl', 'coverThumbUrl',
+          'images', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vrm', 'make', 'model', 'trim', 'year', 'mileage', 'colour',
+          'fuelType', 'transmission', 'engineSize', 'hpiStatus', 'hpiNote',
+          'ulezStatus', 'motExpiry', 'v5cStatus', 'keysCount', 'lotNumber',
+          'auctionGrade', 'location', 'serviceHistory', 'description',
+          'pricingBasis', 'priceGbp', 'buyersPremiumRate', 'onlineFeeGbp',
+          'status', 'featured', 'published', 'coverUrl', 'coverThumbUrl',
+          'images', 'auctionSheet', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.vrm is string && data.vrm.size() >= 2 && data.vrm.size() <= 12 && data.vrm.matches('^[A-Z0-9 ]+$')
+        && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.trim is string && data.trim.size() >= 1 && data.trim.size() <= 100
+        && data.year is int && data.year >= 1980 && data.year <= 2030
+        && data.mileage is int && data.mileage >= 0 && data.mileage <= 500000
+        && data.colour is string && data.colour.size() >= 1 && data.colour.size() <= 60
+        && data.fuelType in ['Petrol', 'Diesel', 'Plug-in Hybrid', 'Hybrid', 'Electric']
+        && data.transmission is string && data.transmission.size() >= 1 && data.transmission.size() <= 60
+        && data.engineSize is string && data.engineSize.size() >= 1 && data.engineSize.size() <= 40
+        && data.hpiStatus in ['HPI Clear', 'Cat N', 'Cat S']
+        && data.hpiNote is string && data.hpiNote.size() <= 500
+        && data.ulezStatus in ['ULEZ Compliant', 'ULEZ Exempt', 'Non-ULEZ']
+        && data.motExpiry is string && data.motExpiry.size() >= 2 && data.motExpiry.size() <= 32
+        && data.v5cStatus in ['V5C Present', 'V5C Applied For (V62)']
+        && data.keysCount is int && data.keysCount >= 0 && data.keysCount <= 6
+        && data.lotNumber is string && data.lotNumber.size() >= 1 && data.lotNumber.size() <= 24
+        && data.auctionGrade in ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4']
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 100
+        && data.serviceHistory is string && data.serviceHistory.size() <= 200
+        && data.description is string && data.description.size() <= 2000
+        && data.pricingBasis in ['Guide Price', 'Reserve Met', 'Near Reserve', 'Buy It Now', 'Hammer Sold']
+        && data.priceGbp is number && data.priceGbp >= 100 && data.priceGbp <= 5000000
+        && data.buyersPremiumRate is number && data.buyersPremiumRate >= 0 && data.buyersPremiumRate <= 25
+        && data.onlineFeeGbp is number && data.onlineFeeGbp >= 0 && data.onlineFeeGbp <= 2000
+        && data.status in ['Upcoming', 'Available', 'Under Offer', 'Sold']
+        && data.featured is bool
+        && data.published is bool
+        && (!('isSample' in data) || data.isSample is bool)
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.coverThumbUrl is string && data.coverThumbUrl.size() <= 1000
+        && data.images is list && data.images.size() <= 20
+        && (data.images.size() == 0 || (data.images[0] is map && data.images[0].url is string && data.images[0].url.size() <= 1000))
+        && (!('auctionSheet' in data) || data.auctionSheet == null || (
+          data.auctionSheet is map
+          && data.auctionSheet.url is string && data.auctionSheet.url.size() <= 1000
+          && data.auctionSheet.thumbUrl is string && data.auctionSheet.thumbUrl.size() <= 1000
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGuide(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'summary', 'category', 'bodyMarkdown',
+          'coverUrl', 'coverStoragePath', 'readMinutes', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'title', 'summary', 'category', 'bodyMarkdown',
+          'coverUrl', 'coverStoragePath', 'readMinutes', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 320
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.bodyMarkdown is string && data.bodyMarkdown.size() >= 20 && data.bodyMarkdown.size() <= 20000
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.coverStoragePath is string && data.coverStoragePath.size() <= 300
+        && data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 60
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSponsor(data) {
+      return data.keys().hasAll([
+          'name', 'headline', 'subtext', 'ctaLabel', 'targetUrl',
+          'placement', 'bannerUrl', 'bannerStoragePath', 'startDate',
+          'endDate', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'headline', 'subtext', 'ctaLabel', 'targetUrl',
+          'placement', 'bannerUrl', 'bannerStoragePath', 'startDate',
+          'endDate', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.headline is string && data.headline.size() >= 4 && data.headline.size() <= 160
+        && data.subtext is string && data.subtext.size() >= 4 && data.subtext.size() <= 220
+        && data.ctaLabel is string && data.ctaLabel.size() >= 2 && data.ctaLabel.size() <= 40
+        && data.targetUrl is string && data.targetUrl.size() >= 4 && data.targetUrl.size() <= 400
+        && data.placement in ['guides_top', 'catalogue_mid']
+        && data.bannerUrl is string && data.bannerUrl.size() <= 1000
+        && data.bannerStoragePath is string && data.bannerStoragePath.size() <= 300
+        && data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 20
+        && data.endDate is string && data.endDate.size() >= 8 && data.endDate.size() <= 20
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdSlot(data) {
+      return data.keys().hasAll([
+          'slotId', 'label', 'visibility', 'mode', 'adsenseSlotId',
+          'reservedHeightPx', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slotId', 'label', 'visibility', 'mode', 'adsenseSlotId',
+          'reservedHeightPx', 'updatedAt'
+        ])
+        && isValidId(data.slotId)
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 80
+        && data.visibility == 'public'
+        && data.mode in ['direct', 'adsense', 'off']
+        && data.adsenseSlotId is string && data.adsenseSlotId.size() <= 64
+        && data.reservedHeightPx is int && data.reservedHeightPx >= 60 && data.reservedHeightPx <= 320
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'vehicleId', 'vehicleTitle', 'vrm', 'fullName', 'email',
+          'phone', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vehicleId', 'vehicleTitle', 'vrm', 'fullName', 'email',
+          'phone', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.vehicleId)
+        && data.vehicleTitle is string && data.vehicleTitle.size() >= 2 && data.vehicleTitle.size() <= 140
+        && data.vrm is string && data.vrm.size() >= 2 && data.vrm.size() <= 16
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 32
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1200
+        && data.status in ['New', 'Replied', 'Archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'companyName', 'tagline', 'phone', 'email', 'addressEnfield',
+          'addressHeathrow', 'addressDartford', 'openingHours',
+          'defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyName', 'tagline', 'phone', 'email', 'addressEnfield',
+          'addressHeathrow', 'addressDartford', 'openingHours',
+          'defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100
+        && data.tagline is string && data.tagline.size() >= 4 && data.tagline.size() <= 200
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.addressEnfield is string && data.addressEnfield.size() >= 5 && data.addressEnfield.size() <= 160
+        && data.addressHeathrow is string && data.addressHeathrow.size() >= 5 && data.addressHeathrow.size() <= 160
+        && data.addressDartford is string && data.addressDartford.size() >= 5 && data.addressDartford.size() <= 160
+        && data.openingHours is string && data.openingHours.size() >= 4 && data.openingHours.size() <= 120
+        && data.defaultBuyersPremiumNote is string && data.defaultBuyersPremiumNote.size() >= 4 && data.defaultBuyersPremiumNote.size() <= 240
+        && data.adsenseClientId is string && data.adsenseClientId.size() <= 64
+        && data.gaMeasurementId is string && data.gaMeasurementId.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /admin_users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'featured', 'published', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'vrm', 'make', 'model', 'trim', 'year', 'mileage', 'colour',
+            'fuelType', 'transmission', 'engineSize', 'hpiStatus', 'hpiNote',
+            'ulezStatus', 'motExpiry', 'v5cStatus', 'keysCount', 'lotNumber',
+            'auctionGrade', 'location', 'serviceHistory', 'description',
+            'pricingBasis', 'priceGbp', 'buyersPremiumRate', 'onlineFeeGbp',
+            'status', 'featured', 'published', 'isSample', 'coverUrl', 'coverThumbUrl',
+            'images', 'auctionSheet', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isValidId(vehicleId) && isAdmin();
+    }
+
+    match /guides/{guideId} {
+      allow get: if isValidId(guideId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(guideId)
+        && isValidGuide(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(guideId)
+        && isValidGuide(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'summary', 'category', 'bodyMarkdown',
+          'coverUrl', 'coverStoragePath', 'readMinutes', 'published', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(guideId) && isAdmin();
+    }
+
+    match /sponsors/{sponsorId} {
+      allow get: if isValidId(sponsorId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(sponsorId)
+        && isValidSponsor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(sponsorId)
+        && isValidSponsor(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'headline', 'subtext', 'ctaLabel', 'targetUrl',
+          'placement', 'bannerUrl', 'bannerStoragePath', 'startDate',
+          'endDate', 'active', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(sponsorId) && isAdmin();
+    }
+
+    match /ad_slots/{slotId} {
+      allow get: if isValidId(slotId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if resource.data.visibility == 'public' || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(slotId)
+        && isValidAdSlot(incoming())
+        && incoming().slotId == slotId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(slotId)
+        && isValidAdSlot(incoming())
+        && incoming().slotId == existing().slotId
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'mode', 'adsenseSlotId', 'reservedHeightPx', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(slotId) && isAdmin();
+    }
+
+    // Enquiries: direct public writes BLOCKED — created exclusively by rate-limited submitEnquiry Cloud Function
+    match /enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if false;
+      allow update: if isSignedIn()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().vehicleId == existing().vehicleId
+        && incoming().fullName == existing().fullName
+        && incoming().email == existing().email
+        && incoming().phone == existing().phone
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(enquiryId) && isAdmin();
+    }
+
+    // Rate limit counters managed exclusively by Cloud Functions Admin SDK
+    match /enquiry_rate_limits/{rateKey} {
+      allow read, write: if false;
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'general';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'general'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'general'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'tagline', 'phone', 'email', 'addressEnfield',
+          'addressHeathrow', 'addressDartford', 'openingHours',
+          'defaultBuyersPremiumNote', 'adsenseClientId', 'gaMeasurementId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
